@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta name="google-site-verification" content="ISOo3uKPKw8CehIgXFaDtfaK8_YPhlQqqM9POX2CYRc" />
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="AGEB ONLINE SCHOOL offers flexible online learning. Education Without Limits. Kira-Kito, Wakiso District, Uganda.">
+<meta name="description" content="AGEB ONLINE SCHOOL offers online education for Primary, O'Level and A'Level learners in all subjects. Learn from anywhere with flexible online lessons. Located in Kira-Kito, Wakiso District, Uganda.">
 <meta name="theme-color" content="#103b72"><title>AGEB ONLINE SCHOOL | Education Without Limits</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head><body>
