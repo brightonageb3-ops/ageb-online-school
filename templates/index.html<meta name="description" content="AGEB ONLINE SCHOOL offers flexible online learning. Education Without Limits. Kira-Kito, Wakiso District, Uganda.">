@@ -19,7 +19,29 @@
 </div><div class="hero-art"><div class="back"></div><div class="learning-card"><div class="topline">● &nbsp; ● &nbsp; ● <span>AGEB VIRTUAL CLASSROOM</span></div><div class="card-inner"><div class="spark">✦</div><small>YOUR LEARNING JOURNEY</small><h2>Discover.<br>Learn. Grow.</h2><div class="line"></div><div class="line short"></div><div class="card-foot">AGEB <span>ONLINE SCHOOL</span></div></div></div><div class="bubble">✦ <small>Learn<br>anywhere</small></div></div></div></section>
 <section class="trust"><div class="container trust-grid"><div><b>01</b><span>Flexible online<br>learning</span></div><div><b>02</b><span>Learner-focused<br>teaching</span></div><div><b>03</b><span>Academic<br>support</span></div><div><b>04</b><span>Learn at your<br>own pace</span></div></div></section>
 <section class="section" id="about"><div class="container split"><div class="visual"><div class="seal">AGEB</div><p>A world of learning<br><b>within your reach.</b></p><div class="stamp">EDUCATION<br><b>WITHOUT LIMITS</b></div></div><div><p class="eyebrow blue">WELCOME TO AGEB</p><h2>Learning that opens<br><em>new possibilities.</em></h2><p>AGEB ONLINE SCHOOL is committed to making learning more accessible through flexible online education. We support learners with structured lessons and a learning experience designed around their academic goals.</p><p>Whether you are strengthening your foundation or studying advanced subjects, our aim is to help you move forward with confidence.</p><div class="values"><div><b>Our mission</b><span>To make quality learning accessible and meaningful.</span></div><div><b>Our vision</b><span>A confident, knowledgeable generation without learning barriers.</span></div></div></div></div></section>
-<section class="section pale" id="programmes"><div class="container"><div class="center"><p class="eyebrow blue">WHAT YOU CAN STUDY</p><h2>Programmes designed<br><em>for your progress.</em></h2><p>Explore learning areas currently offered by AGEB ONLINE SCHOOL.</p></div><div class="cards">
+<section class="section pale" id="programmes"><div class="container"><div class="center"><p class="eyebrow blue">WHAT YOU CAN STUDY</p><h2>Programmes designed<br><em>for your progress.</em></h2><p>Explore learning areas currently offered by AGEB ONLINE SCHOOL.</p></div><article>
+<div class="icon blueicon">▤</div>
+<small>PRIMARY</small>
+<h3>Primary Education</h3>
+<p>All Primary subjects, with flexible online lessons and academic support.</p>
+<a href="#admissions">Enquire about Primary →</a>
+</article>
+
+<article class="featured">
+<div class="icon goldicon">∑</div>
+<small>O'LEVEL</small>
+<h3>O'Level Education</h3>
+<p>All O'Level subjects, with guided online learning and examination preparation.</p>
+<a href="#admissions">Enquire about O'Level →</a>
+</article>
+
+<article>
+<div class="icon greenicon">⚛</div>
+<small>A'LEVEL</small>
+<h3>A'Level Education</h3>
+<p>All A'Level subjects, with structured online lessons and academic support.</p>
+<a href="#admissions">Enquire about A'Level →</a>
+</article>
 <article><div class="icon blueicon">▤</div><small>PRIMARY</small><h3>Primary Education</h3><p>Online academic support across primary learning areas, helping learners strengthen essential skills and understanding.</p><a href="#admissions">Enquire about primary learning →</a></article>
 <article class="featured"><div class="icon goldicon">∑</div><small>A-LEVEL</small><h3>Mathematics</h3><p>Build confidence in mathematical concepts, problem-solving and preparation for academic assessments.</p><a href="#admissions">Enquire about Mathematics →</a></article>
 <article><div class="icon greenicon">⚛</div><small>A-LEVEL</small><h3>Physics</h3><p>Develop a stronger understanding of physics principles through guided online learning and practice.</p><a href="#admissions">Enquire about Physics →</a></article>
