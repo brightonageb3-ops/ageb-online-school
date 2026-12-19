@@ -14,7 +14,18 @@ def security_headers(response):
 @app.route("/")
 def home():
     return render_template("index.html", whatsapp="256769793990")
+@app.route("/sitemap.xml")
+def sitemap():
+    from flask import Response
 
+    xml = """<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+    <url>
+        <loc>https://ageb-online-school.onrender.com/</loc>
+    </url>
+</urlset>"""
+
+    return Response(xml, mimetype="application/xml")
 @app.route("/health")
 def health():
     return jsonify(status="ok", school="AGEB ONLINE SCHOOL")
