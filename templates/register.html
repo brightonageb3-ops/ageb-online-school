@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% block title %}Learner registration | AGEB{% endblock %}
+{% block content %}
+<section class="form-card"><p class="eyebrow">NEW LEARNER</p><h1>Create a learner account</h1><p>After registration, AGEB administration must approve your account before you can sign in. If you are a minor, register with your parent or guardian's guidance. The school uses registration details for account administration and learning records.</p>
+<form method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label>Full name<input name="full_name" required maxlength="120" autocomplete="name"></label>
+  <label>Email address<input type="email" name="email" required autocomplete="email"></label>
+  <label>Programme of interest<select name="course" required><option value="">Select a programme</option>{% for code,name in course_choices %}<option value="{{ code }}" {% if code==selected_course %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+  <label>Current skill level (for adult, language and computer courses)<select name="stage"><option>Not specified</option><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></label>
+  <label>Password<input type="password" name="password" required minlength="10" autocomplete="new-password"><small>Use at least 10 characters.</small></label>
+  <label>Confirm password<input type="password" name="confirm_password" required minlength="10" autocomplete="new-password"></label>
+  <button class="button" type="submit">Submit registration</button>
+</form></section>
+{% endblock %}

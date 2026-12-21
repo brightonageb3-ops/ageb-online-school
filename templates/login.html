@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block title %}Sign in | AGEB{% endblock %}
+{% block content %}
+<section class="form-card"><p class="eyebrow">WELCOME BACK</p><h1>Sign in to AGEB</h1>
+<form method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label>Email address<input type="email" name="email" required autocomplete="username"></label>
+  <label>Password<input type="password" name="password" required autocomplete="current-password"></label>
+  <button class="button" type="submit">Sign in</button>
+</form><p class="muted">New learner? <a href="{{ url_for('register') }}">Register here</a>.</p><p>Forgot your password? <a href="https://wa.me/256769793990">Contact AGEB administration</a> to verify your identity and request a reset.</p></section>
+{% endblock %}

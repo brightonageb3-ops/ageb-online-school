@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block title %}Dashboard | AGEB{% endblock %}{% block content %}
+<div class="heading-row"><div><p class="eyebrow">{{ current_user.role|title }} portal</p><h1>Welcome, {{ current_user.full_name }}</h1><p class="muted">Your AGEB learning workspace</p></div><a class="button secondary" href="{{ url_for('password') }}">Change password</a></div>
+{% if current_user.role in ['learner','parent'] %}<section class="tuition-overview"><div class="heading-row"><div><h2>Tuition payment progress</h2><p class="muted">All recorded billing periods · confirmed payments only</p></div><a class="button" href="{{ url_for('tuition_payments') }}">Choose payment method →</a></div>{% with summaries=tuition_summaries %}{% include 'tuition_summary.html' %}{% endwith %}</section>{% endif %}
+<div class="grid">
+{% if current_user.role != 'parent' %}<article class="tile"><h2>Virtual classrooms</h2><p>Lessons, PDF notes, live lesson links, assignments and examinations.</p><a href="{{ url_for('classrooms') }}">Open classrooms →</a></article>{% endif %}
+<article class="tile"><h2>{% if current_user.role == 'parent' %}My children's progress{% else %}Academic reports{% endif %}</h2><p>View released marks, attendance and permitted learner records.</p><a href="{{ url_for('reports') }}">View reports →</a></article>
+{% if current_user.role == 'learner' %}<article class="tile"><h2>Programme applications</h2><p>Request school, language, adult or computer programmes.</p><a href="{{ url_for('my_courses') }}">My courses →</a></article>{% endif %}
+{% if current_user.role in ['learner','parent'] %}<article class="tile"><h2>Tuition and payments</h2><p>Choose manual or automatic payment, check payment percentages and download verified receipts.</p><a href="{{ url_for('tuition_payments') }}">View tuition and payments →</a></article>{% endif %}
+{% if current_user.role == 'admin' %}
+<article class="tile"><h2>Programme applications</h2><p>Review requests for school, language, adult and computer courses.</p><a href="{{ url_for('programme_requests') }}">Review applications →</a></article>
+<article class="tile"><h2>Payment methods</h2><p>Configure verified receiving instructions for MTN MoMo, Airtel Money and bank transfer.</p><a href="{{ url_for('payment_methods') }}">Configure payment options →</a></article>
+<article class="tile"><h2>Payment review</h2><p>Confirm payment references against actual receipts in your account.</p><a href="{{ url_for('review_payments') }}">Review manual claims →</a><p><a href="{{ url_for('online_review') }}">Online payment records →</a></p></article>
+<article class="tile"><h2>Account administration</h2><p>Approve registrations, create and manage accounts.</p><a href="{{ url_for('admin_users') }}">Manage users →</a></article>
+<article class="tile"><h2>Parent access</h2><p>Link verified parent accounts to their learners.</p><a href="{{ url_for('parents') }}">Manage parent links →</a></article>
+<article class="tile"><h2>Tuition records</h2><p>Record termly and monthly tuition, payments received and balances.</p><a href="{{ url_for('fees') }}">Manage fees →</a></article>
+<article class="tile"><h2>Activity log</h2><p>Review recent academic and administrative actions.</p><a href="{{ url_for('audit') }}">View activity →</a></article>
+{% endif %}<article class="tile"><h2>My account</h2><p>{{ current_user.email }}</p><p>Role: {{ current_user.role|title }}</p><a href="https://wa.me/256769793990">Contact school →</a></article></div>
+{% endblock %}

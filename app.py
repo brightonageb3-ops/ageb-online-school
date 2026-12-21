@@ -1,34 +1,322 @@
 import os
-from flask import Flask, render_template, jsonify
+import secrets
+from course_catalog import COURSES
+from flask import Response
+from functools import wraps
+from getpass import getpass
+
+import click
+from flask import Flask, flash, redirect, render_template, request, url_for, abort
+from flask_sqlalchemy import SQLAlchemy
+from flask_login import LoginManager, UserMixin, login_user, logout_user, login_required, current_user
+from flask_wtf.csrf import CSRFProtect
+from werkzeug.security import generate_password_hash, check_password_hash
+from sqlalchemy import or_
 
 app = Flask(__name__)
-app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "set-a-secret-key-in-hosting")
+production = os.environ.get("RENDER") == "true" or os.environ.get("AGEB_PRODUCTION") == "1"
+if production and (len(os.environ.get("SECRET_KEY", "")) < 32 or not os.environ.get("DATABASE_URL")):
+    raise RuntimeError("Configure SECRET_KEY (32+ characters) and a persistent DATABASE_URL before deploying.")
+app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+app.config["MAX_CONTENT_LENGTH"] = 7 * 1024 * 1024
+database_url = os.environ.get("DATABASE_URL", "sqlite:///ageb_school.db")
+if database_url.startswith(("postgres://", "postgresql://")):
+    database_url = "postgresql+psycopg://" + database_url.split("://", 1)[1]
+if production and not database_url.startswith("postgresql+psycopg://"):
+    raise RuntimeError("Production requires PostgreSQL, not temporary SQLite.")
+app.config["SQLALCHEMY_DATABASE_URI"] = database_url
+app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = production or os.environ.get("COOKIE_SECURE", "0") == "1"
 
-@app.after_request
-def security_headers(response):
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["X-Frame-Options"] = "SAMEORIGIN"
-    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-    return response
+db = SQLAlchemy(app)
+login_manager = LoginManager(app)
+login_manager.login_view = "login"
+login_manager.login_message = "Please sign in to continue."
+csrf = CSRFProtect(app)
+
+class User(UserMixin, db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    full_name = db.Column(db.String(120), nullable=False)
+    email = db.Column(db.String(255), unique=True, nullable=False, index=True)
+    password_hash = db.Column(db.String(255), nullable=False)
+    role = db.Column(db.String(20), nullable=False, default="learner")
+    approved = db.Column(db.Boolean, nullable=False, default=False)
+    active = db.Column(db.Boolean, nullable=False, default=True)
+
+    def set_password(self, password):
+        self.password_hash = generate_password_hash(password)
+
+    def check_password(self, password):
+        return check_password_hash(self.password_hash, password)
+
+
+class Classroom(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(100), nullable=False)
+    level = db.Column(db.String(30), nullable=False)
+    subject = db.Column(db.String(100), nullable=False)
+    description = db.Column(db.Text, nullable=True)
+    created_by_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, server_default=db.func.now())
+    creator = db.relationship("User", backref=db.backref("classrooms_created", lazy=True))
+
+@login_manager.user_loader
+def load_user(user_id):
+    try:
+        user = db.session.get(User, int(user_id))
+    except (ValueError, TypeError):
+        return None
+    return user if user and user.active and user.approved else None
+
+def roles_required(*roles):
+    def decorator(view):
+        @wraps(view)
+        @login_required
+        def wrapped(*args, **kwargs):
+            if not current_user.active or not current_user.approved:
+                logout_user()
+                flash("Your account is awaiting approval or has been disabled.", "warning")
+                return redirect(url_for("login"))
+            if current_user.role not in roles:
+                abort(403)
+            return view(*args, **kwargs)
+        return wrapped
+    return decorator
+
+@app.context_processor
+def inject_school_details():
+    return {"school_name": "AGEB ONLINE SCHOOL", "school_motto": "Education Without Limits."}
 
 @app.route("/")
 def home():
-    return render_template("index.html", whatsapp="256769793990")
-@app.route("/sitemap.xml")
-def sitemap():
-    from flask import Response
+    return render_template("home.html")
 
-    xml = """<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-    <url>
-        <loc>https://ageb-online-school.onrender.com/</loc>
-    </url>
-</urlset>"""
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    if request.method == "POST":
+        full_name = request.form.get("full_name", "").strip()
+        email = request.form.get("email", "").strip().lower()
+        password = request.form.get("password", "")
+        confirm = request.form.get("confirm_password", "")
+        course = request.form.get("course", "")
+        stage = request.form.get("stage", "Not specified")
+        if not full_name or len(full_name)>120 or not email or "@" not in email or len(email)>255 or not password or len(password)>200:
+            flash("Please complete all required fields.", "danger")
+        elif course and (course not in COURSES or stage not in ("Not specified","Beginner","Intermediate","Advanced")):
+            flash("Choose a valid programme and level.", "danger")
+        elif len(password) < 10:
+            flash("Use a password with at least 10 characters.", "danger")
+        elif password != confirm:
+            flash("The passwords do not match.", "danger")
+        elif User.query.filter_by(email=email).first():
+            flash("An account with that email already exists.", "danger")
+        else:
+            user = User(full_name=full_name, email=email, role="learner", approved=False, active=True)
+            user.set_password(password)
+            db.session.add(user)
+            db.session.flush()
+            if course:
+                db.session.add(app.extensions["ageb_models"]["ProgrammeRequest"](learner_id=user.id,course=course,stage=stage))
+            db.session.commit()
+            flash("Registration received. An AGEB administrator must approve your account before you can sign in.", "success")
+            return redirect(url_for("login"))
+    return render_template("register.html", selected_course=request.args.get("course","") if request.method=="GET" else request.form.get("course",""))
 
-    return Response(xml, mimetype="application/xml")
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        password = request.form.get("password", "")
+        user = User.query.filter_by(email=email).first()
+        if user and user.active and user.approved and user.check_password(password):
+            login_user(user)
+            flash("Welcome back, " + user.full_name + ".", "success")
+            return redirect(url_for("dashboard"))
+        if user and (not user.approved or not user.active):
+            flash("Your account is not yet approved or is disabled. Please contact AGEB administration.", "warning")
+        else:
+            flash("The email or password is incorrect.", "danger")
+    return render_template("login.html")
+
+@app.post("/logout")
+@login_required
+def logout():
+    logout_user()
+    flash("You have signed out.", "info")
+    return redirect(url_for("home"))
+
+@app.route("/dashboard")
+@roles_required("admin", "teacher", "learner", "parent")
+def dashboard():
+    summaries=app.extensions["ageb_dashboard_tuition"]() if current_user.role in ("learner","parent") else []
+    return render_template("dashboard.html",tuition_summaries=summaries)
+
+
+@app.route("/classrooms", methods=["GET", "POST"])
+@roles_required("admin", "teacher", "learner", "parent")
+def classrooms():
+    if request.method == "POST":
+        if current_user.role not in {"admin", "teacher"}:
+            abort(403)
+        name = request.form.get("name", "").strip()
+        level = request.form.get("level", "").strip()
+        subject = request.form.get("subject", "").strip()
+        description = request.form.get("description", "").strip()
+        allowed_levels = {"Primary", "O'Level", "A'Level", "Languages", "Adult education", "Computer short courses"}
+        if not name or len(name)>100 or level not in allowed_levels or not subject or len(subject)>100 or len(description)>500:
+            flash("Enter a classroom name, choose a valid level and provide a subject.", "danger")
+        else:
+            room = Classroom(name=name, level=level, subject=subject,
+                             description=description, created_by_id=current_user.id)
+            db.session.add(room)
+            db.session.commit()
+            flash("Virtual classroom created successfully.", "success")
+            return redirect(url_for("classrooms"))
+    query = Classroom.query
+    if current_user.role == "teacher":
+        query = query.filter_by(created_by_id=current_user.id)
+    elif current_user.role == "learner":
+        Enrollment = app.extensions["ageb_models"]["Enrollment"]
+        query = query.join(Enrollment).filter(Enrollment.learner_id == current_user.id)
+    elif current_user.role == "parent":
+        return redirect(url_for("reports"))
+    rooms = query.order_by(Classroom.level, Classroom.name, Classroom.subject).all()
+    return render_template("classrooms.html", classrooms=rooms)
+
+
+@app.route("/admin/users")
+@roles_required("admin")
+def admin_users():
+    users = User.query.order_by(User.approved.asc(), User.full_name.asc()).all()
+    return render_template("admin_users.html", users=users)
+
+@app.route("/admin/users/create", methods=["GET", "POST"])
+@roles_required("admin")
+def admin_create_user():
+    allowed_roles = {"learner", "teacher", "parent", "admin"}
+    if request.method == "POST":
+        full_name = request.form.get("full_name", "").strip()
+        email = request.form.get("email", "").strip().lower()
+        role = request.form.get("role", "")
+        password = request.form.get("password", "")
+        if not full_name or len(full_name)>120 or not email or "@" not in email or len(email)>255 or not password or len(password)>200 or role not in allowed_roles:
+            flash("Complete all fields and choose a valid role.", "danger")
+        elif len(password) < 10:
+            flash("Use a password with at least 10 characters.", "danger")
+        elif User.query.filter_by(email=email).first():
+            flash("That email address is already registered.", "danger")
+        else:
+            user = User(full_name=full_name, email=email, role=role, approved=True, active=True)
+            user.set_password(password)
+            db.session.add(user)
+            db.session.flush()
+            models = app.extensions["ageb_models"]
+            db.session.add(models["ResetRequired"](user_id=user.id))
+            db.session.add(models["Audit"](actor_id=current_user.id, action=f"Created {role} account {user.id}"))
+            db.session.commit()
+            flash(f"Account created for {full_name}. The account is active.", "success")
+            return redirect(url_for("admin_users"))
+    return render_template("admin_create_user.html")
+
+@app.route("/admin/users/<int:user_id>/approve", methods=["POST"])
+@roles_required("admin")
+def approve_user(user_id):
+    user = db.get_or_404(User, user_id)
+    user.approved = True
+    user.active = True
+    db.session.add(app.extensions["ageb_models"]["Audit"](actor_id=current_user.id,action=f"Approved or enabled account {user.id}"))
+    db.session.commit()
+    flash(f"{user.full_name}'s account has been approved.", "success")
+    return redirect(url_for("admin_users"))
+
+@app.route("/admin/users/<int:user_id>/disable", methods=["POST"])
+@roles_required("admin")
+def disable_user(user_id):
+    user = db.get_or_404(User, user_id)
+    if user.id == current_user.id:
+        flash("You cannot disable your own administrator account.", "danger")
+    else:
+        user.active = False
+        db.session.add(app.extensions["ageb_models"]["Audit"](actor_id=current_user.id, action=f"Disabled account {user.id}"))
+        db.session.commit()
+        flash(f"{user.full_name}'s account has been disabled.", "warning")
+    return redirect(url_for("admin_users"))
+
 @app.route("/health")
 def health():
-    return jsonify(status="ok", school="AGEB ONLINE SCHOOL")
+    return {"status": "ok", "application": "AGEB ONLINE SCHOOL"}
+
+@app.cli.command("create-admin")
+def create_admin():
+    """Create the first administrator from the command line."""
+    with app.app_context():
+        db.create_all()
+        if User.query.filter_by(role="admin").first():
+            click.echo("An administrator account already exists. Use the admin dashboard to create more accounts.")
+            return
+        full_name = click.prompt("Administrator full name")
+        email = click.prompt("Administrator email").strip().lower()
+        password = getpass("Create a password (at least 10 characters): ")
+        if len(password) < 10:
+            raise click.ClickException("Password must contain at least 10 characters.")
+        if User.query.filter_by(email=email).first():
+            raise click.ClickException("That email is already in use.")
+        user = User(full_name=full_name, email=email, role="admin", approved=True, active=True)
+        user.set_password(password)
+        db.session.add(user)
+        db.session.commit()
+        click.echo("Administrator created. Keep the password private.")
+
+from school_modules import install
+install(app, db, User, Classroom, roles_required)
+from expanded_modules import install_expanded
+install_expanded(app,db,User,roles_required)
+from gateway import install_gateway
+install_gateway(app,db,User,roles_required,csrf)
+
+@app.get("/robots.txt")
+def robots():
+    return Response("User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /dashboard\nDisallow: /classrooms\nDisallow: /assessment/\nDisallow: /reports\nSitemap: https://ageb-online-school.onrender.com/sitemap.xml\n", mimetype="text/plain")
+
+@app.get("/sitemap.xml")
+def sitemap():
+    return Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://ageb-online-school.onrender.com/</loc></url><url><loc>https://ageb-online-school.onrender.com/courses</loc></url></urlset>',mimetype="application/xml")
+
+@app.after_request
+def protect_response(response):
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Content-Security-Policy"] = "default-src 'self'; style-src 'self'; img-src 'self' data:; script-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'"
+    if request.endpoint not in ("home","courses","static","robots","sitemap","health"):
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Robots-Tag"] = "noindex"
+    return response
+
+@app.errorhandler(400)
+@app.errorhandler(403)
+@app.errorhandler(404)
+@app.errorhandler(413)
+@app.errorhandler(500)
+def error_page(error):
+    code = getattr(error,"code",500)
+    message = getattr(error,"description","") if code == 400 else {403:"You do not have access to this page.",404:"Page not found.",413:"The upload is too large.",500:"The school platform encountered an error. Please try again later."}.get(code,"Request could not be completed.")
+    return render_template("error.html",code=code,message=message),code
+
+with app.app_context():
+    db.create_all()
+    # Optional one-time bootstrap for hosting without shell access.
+    email = os.environ.get("AGEB_ADMIN_EMAIL","").strip().lower()
+    password = os.environ.get("AGEB_ADMIN_PASSWORD","")
+    if email and password and not User.query.filter_by(role="admin").first():
+        if len(password)<12 or len(password)>200 or "@" not in email or len(email)>255:
+            raise RuntimeError("Set a valid initial administrator email and strong password.")
+        user = User(full_name="ABANAITWE BRIGHTON AGEB",email=email,role="admin",approved=True,active=True)
+        user.set_password(password)
+        db.session.add(user)
+        db.session.commit()
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=int(os.environ.get("PORT", 5000)), debug=False)
+    app.run(debug=os.environ.get("FLASK_DEBUG", "0") == "1")

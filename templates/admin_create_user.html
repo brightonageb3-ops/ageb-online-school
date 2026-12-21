@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block title %}Create account | AGEB{% endblock %}
+{% block content %}
+<section class="form-card"><p class="eyebrow">ADMINISTRATION</p><h1>Create an account</h1><p>Accounts created by an administrator are approved and active immediately.</p>
+<form method="post">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Full name<input name="full_name" required maxlength="120"></label>
+<label>Email address<input type="email" name="email" required></label>
+<label>Account role<select name="role" required><option value="learner">Learner</option><option value="teacher">Teacher</option><option value="parent">Parent</option><option value="admin">Administrator</option></select></label>
+<label>Temporary password<input type="password" name="password" required minlength="10"><small>Give this privately to the account holder and they must change it when they first sign in.</small></label>
+<button class="button" type="submit">Create account</button>
+</form></section>
+{% endblock %}

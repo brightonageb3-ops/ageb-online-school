@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}AGEB ONLINE SCHOOL | Education Without Limits{% endblock %}
+{% block content %}
+<section class="hero">
+  <div>
+    <p class="eyebrow">Online education in Uganda</p>
+    <h1>AGEB ONLINE SCHOOL<br><span>Education Without Limits.</span></h1>
+    <p class="lead"><strong>Education Without Limits.</strong> We provide online teaching for Primary, O’Level and A’Level learners, covering all subjects at each level. We also offer Kiswahili, Arabic, French, adult education and computer short courses.</p>
+    <div class="actions"><a class="button" href="{{ url_for('register') }}">Register as a learner</a><a class="button secondary" href="{{ url_for('login') }}">Sign in</a></div>
+  </div>
+  <figure class="hero-photo"><img src="{{ url_for('static',filename='images/online-learning.png') }}" alt="Illustration of Ugandan learners studying online"><figcaption>Illustrative image · online learning</figcaption></figure>
+</section>
+
+<section class="programmes" id="programmes">
+  <div class="section-heading"><p class="eyebrow">OUR PROGRAMMES</p><h2>Study at the level that suits you</h2></div>
+  <div class="grid">
+    <article class="tile"><h2>Primary Education</h2><p>We teach <strong>all Primary-level subjects</strong>, supporting learners from foundational skills through P7 preparation.</p><p class="programme-note">Primary 2 to Primary 7</p></article>
+    <article class="tile"><h2>O’Level Education</h2><p>We teach <strong>all O’Level subjects</strong> to support learners through their secondary education.</p><p class="programme-note">Ordinary Level</p></article>
+    <article class="tile"><h2>A’Level Education</h2><p>We teach <strong>all A’Level subjects</strong> to support learners in their advanced secondary studies.</p><p class="programme-note">Advanced Level</p></article>
+  </div>
+</section>
+
+
+<section class="programmes" id="short-courses"><div class="section-heading"><h2>Learn a language or build a practical skill</h2><p>Flexible monthly programmes for learners, adults and older learners.</p></div><div class="grid">
+{% for d in departments %}<article class="tile"><h2>{{ d.name }}</h2><p>{{ d.description }}</p><p class="programme-note">UGX 150,000 per month</p><a class="button secondary" href="{{ url_for('courses') }}#{{ d.id }}">Explore {{ d.name|lower }} →</a></article>{% endfor %}
+</div></section>
+<section class="fees-section" id="fees">
+  <div class="section-heading"><p class="eyebrow">AFFORDABLE LEARNING</p><h2>Tuition fees</h2><p>School programmes are billed per term; language, adult and computer courses are billed monthly.</p></div>
+  <div class="table-wrap fees-table-wrap">
+    <table class="fees-table">
+      <thead><tr><th>Level / Classes</th><th>Tuition (UGX)</th><th>Billing period</th></tr></thead>
+      <tbody>
+        <tr><td>Primary 2 – Primary 5</td><td><strong>UGX 200,000</strong></td><td>Per term</td></tr>
+        <tr><td>Primary 6 – Primary 7</td><td><strong>UGX 250,000</strong></td><td>Per term</td></tr>
+        <tr><td>O’Level – All classes</td><td><strong>UGX 350,000</strong></td><td>Per term</td></tr>
+        <tr><td>A’Level – All classes</td><td><strong>UGX 350,000</strong></td><td>Per term</td></tr>
+      <tr><td>Kiswahili, Arabic or French</td><td><strong>150,000</strong></td><td>Per month</td></tr><tr><td>Adult education</td><td><strong>150,000</strong></td><td>Per month</td></tr><tr><td>Computer and digital skills</td><td><strong>150,000</strong></td><td>Per month</td></tr></tbody>
+    </table>
+  </div>
+  <p class="muted fee-note">Monthly tuition applies to each selected language, adult education or computer programme. Please contact the school to confirm enrolment arrangements, course schedules and any other applicable charges. Sign in for verified tuition records and configured payment instructions.</p>
+</section>
+
+<section class="school-story"><figure class="story-photo"><img src="{{ url_for('static',filename='images/online-teacher.png') }}" alt="Illustration of a teacher guiding an online lesson"><figcaption>Illustrative image · teacher-led learning</figcaption></figure><div><p class="eyebrow">Learn from wherever you are</p><h2>Quality teaching. Flexible access.</h2><p>AGEB ONLINE SCHOOL supports learners with structured online lessons, learning materials, academic practice and teacher feedback. Our school is located in Kira-Kito, Wakiso District, Uganda.</p><a class="button secondary" href="https://wa.me/256769793990">Ask about learning arrangements</a></div></section><section class="grid learning-grid">
+  <article class="tile"><h2>Learn</h2><p>Access lessons, notes and learning materials through your learner account as they are added to the platform.</p></article>
+  <article class="tile"><h2>Practise</h2><p>Complete assignments and online examinations published by your teachers.</p></article>
+  <article class="tile"><h2>Progress</h2><p>Receive learning support and follow your progress with guidance from teachers and school administrators.</p></article>
+</section>
+
+<section class="callout" id="contact">
+  <h2>2027 admissions enquiries</h2>
+  <p>Register online or contact our school team for programme and enrolment information.</p>
+  <div class="actions centered-actions"><a class="button" href="{{ url_for('register') }}">Start registration</a><a class="button secondary" href="https://wa.me/256769793990" target="_blank" rel="noopener">Chat with us on WhatsApp</a></div>
+  <p class="contact-line"><strong>Location:</strong> Kira-Kito, Wakiso District, Uganda<br><strong>WhatsApp:</strong> +256 769 793 990</p>
+</section>
+{% endblock %}

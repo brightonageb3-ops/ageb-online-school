@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% block title %}Manage users | AGEB{% endblock %}
+{% block content %}
+<section class="form-card wide"><div class="heading-row"><div><p class="eyebrow">ADMINISTRATION</p><h1>Manage accounts</h1></div><a class="button" href="{{ url_for('admin_create_user') }}">Create account</a></div>
+<p><a href="{{ url_for('programme_requests') }}">View programme applications →</a></p><p>Self-registered learners appear as pending until approved.</p>
+<div class="table-wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Approval</th><th>Access</th><th>Action</th></tr></thead><tbody>
+{% for user in users %}<tr><td>{{ user.full_name }}</td><td>{{ user.email }}</td><td>{{ user.role|title }}</td><td>{{ 'Approved' if user.approved else 'Pending' }}</td><td>{{ 'Active' if user.active else 'Disabled' }}</td><td>
+{% if not user.approved or not user.active %}<form class="inline" method="post" action="{{ url_for('approve_user', user_id=user.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="small-button" type="submit">Approve / enable</button></form>{% endif %}
+{% if user.active and user.id != current_user.id %}<form class="inline" method="post" action="{{ url_for('disable_user', user_id=user.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="small-button danger-button" type="submit">Disable</button></form>{% endif %}
+{% if user.role != "admin" %}<details><summary>Reset password</summary><form method="post" action="{{ url_for('reset_password',uid=user.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Temporary password<input type="password" name="temporary_password" minlength="12" required autocomplete="new-password"></label><button class="small-button">Set password</button></form></details>{% endif %}</td></tr>{% else %}<tr><td colspan="6">No accounts yet.</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% endblock %}
