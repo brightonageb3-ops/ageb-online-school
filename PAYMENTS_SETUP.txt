@@ -1,0 +1,99 @@
+AGEB ONLINE SCHOOL — AUTOMATIC TUITION PAYMENT SETUP
+Intended settlement bank: Stanbic Bank Uganda
+Initial provider prepared: Pesapal API 3.0 (hosted checkout)
+Status: DISABLED until merchant setup is completed.
+
+STEP 1: REGISTER A SCHOOL MERCHANT ACCOUNT
+Open the official Pesapal Uganda business site:
+https://www.pesapal.com/ug/business/online
+Apply as AGEB ONLINE SCHOOL. Follow the provider's official merchant onboarding
+requirements and arrange settlement to the school's verified Stanbic Bank
+account. Confirm exact account holder name, allowed payment methods, fees,
+settlement schedule and refund process directly with the provider.
+A hosted payment confirmation is not proof funds have reached the bank yet.
+If you prefer Stanbic's direct merchant service, obtain its integration contract
+and API requirements; this version implements Pesapal rather than Stanbic API.
+Stanbic info: https://www.stanbicbank.co.ug/uganda/business/ways-to-bank/pointofsaleecommerce
+
+NEVER SHARE THESE DETAILS IN CHAT OR COMMIT THEM TO GITHUB:
+Bank credentials, account information, mobile money PINs, card details,
+merchant secret keys, passwords or one-time codes. Enter any requested bank
+details directly into the official merchant onboarding portal.
+
+STEP 2: TEST WITH A DEDICATED SANDBOX DATABASE
+Do NOT use real learner records, real bills or real payment credentials for a
+sandbox. Use a separate test deployment and database. Configure on the test
+service only:
+  PESAPAL_MODE=sandbox
+  AGEB_SANDBOX_DATABASE=1
+  PESAPAL_CONSUMER_KEY=<test credential>
+  PESAPAL_CONSUMER_SECRET=<test credential>
+  AGEB_PUBLIC_URL=<test HTTPS origin, no trailing slash>
+The school receipt has a visible TEST label for any sandbox payment.
+To register the provider's payment notification (IPN) URL:
+  python -m flask --app app register-payment-ipn
+Set the returned IPN ID in the secure environment as PESAPAL_IPN_ID.
+The callback and IPN URLs are:
+  <public origin>/payments/pesapal/callback
+  <public origin>/payments/pesapal/ipn
+Confirm the merchant account, response URL, callback reachability and API
+responses in the provider's sandbox. Then complete a test payment, check the
+bill, download the receipt, retry notifications, and verify failure/reversal.
+Please get a production security review before using real payments.
+
+STEP 3: ACTIVATE THE LIVE GATEWAY ONLY AFTER MERCHANT APPROVAL
+Use the production service and real persistent PostgreSQL database.
+Set the following in Render's secure environment, not source code:
+  PESAPAL_MODE=live
+  PESAPAL_CONSUMER_KEY=<live merchant key>
+  PESAPAL_CONSUMER_SECRET=<live merchant secret>
+  AGEB_PUBLIC_URL=https://ageb-online-school.onrender.com
+  PESAPAL_IPN_ID=<live registered notification ID>
+Use LIVE credentials to register the LIVE IPN; do not reuse sandbox IPN.
+Remove AGEB_SANDBOX_DATABASE from production.
+If you cannot run a Render shell command, use the provider's documented API
+registration process with its authorized credentials on your own computer;
+never paste those credentials into chat. Ask for guided setup if needed.
+Set merchant settlement account to the verified school Stanbic account inside
+the provider's official portal. The website cannot set/verify it automatically.
+When all configuration values exist, the hosted checkout option appears.
+
+STEP 4: SCHOOL WORKFLOW
+Admin creates a bill for each learner and billing period. For example,
+"2027 January - Kiswahili", UGX 150,000, received UGX 0.
+Parent/learner signs in, opens Tuition and payments, reviews the percentage paid,
+chooses Automatic Payment or Manual Payment, selects that bill and amount,
+then clicks Pay securely online if using the automatic method. They enter payment details only at the provider.
+The server checks the provider's authenticated status response for completed,
+matching UGX amount, merchant reference, tracked order and confirmation code.
+On success, the ledger balance updates and an AGEB ONLINE SCHOOL receipt
+is available to the learner or verified linked parent; print or save to PDF.
+The receipt confirms provider payment, not bank settlement; provider handles
+separate settlement. Administrator must reconcile merchant dashboard and bank
+statements, including fees and reversals. No receipt is issued on a mere callback.
+No actual bank connection, actual funds, real-provider checkout test, automatic
+email receipt, automatic monthly debit or independent payment-security audit
+has been performed in preparing this package.
+If a checkout is uncertain, do not pay again: admin must reconcile with the
+provider. In case of a provider timeout before tracking ID is saved, staff must
+contact provider support for the order reference; resolving such unusual
+exceptions or refunds may require developer assistance.
+
+OPTIONAL MANUAL PAYMENT FALLBACK
+Admin can configure MTN MoMo, Airtel Money or bank transfer instructions after
+verifying the school account. All are disabled by default. Admin must independently
+verify funds before approval; manual receipts are available after approval.
+Avoid entering a payment directly in the cumulative ledger and also approving
+its reference; the application blocks changes to received amounts when claims
+are active/verified on that bill. Use the appropriate single payment workflow.
+
+OFFICIAL API REFERENCES
+https://developer.pesapal.com/how-to-integrate/e-commerce/api-30-json/authentication
+https://developer.pesapal.com/how-to-integrate/e-commerce/api-30-json/registeripnurl
+https://developer.pesapal.com/how-to-integrate/e-commerce/api-30-json/submitorderrequest
+https://developer.pesapal.com/how-to-integrate/e-commerce/api-30-json/gettransactionstatus
+
+PAYMENT PROGRESS
+The dashboard and tuition page calculate payment progress only from confirmed
+ledger amounts. Parents view each linked learner separately; individual bills
+show their own percentages. Pending references are not treated as payment.
