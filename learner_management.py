@@ -147,6 +147,8 @@ def install_learner_management(app, db, User, Classroom, roles_required):
                 ids=[row.id for row in conversations.all()]
                 models["ParentMessage"].query.filter(models["ParentMessage"].conversation_id.in_(ids)).delete(synchronize_session=False)
                 conversations.delete(synchronize_session=False)
+            if "CourseCertificate" in models:
+                models["CourseCertificate"].query.filter_by(learner_id=uid).delete(synchronize_session=False)
             ParentLink = models["ParentLink"]
             ParentLink.query.filter(or_(ParentLink.learner_id == uid, ParentLink.parent_id == uid)).delete(synchronize_session=False)
             Fee.query.filter_by(learner_id=uid).delete(synchronize_session=False)
