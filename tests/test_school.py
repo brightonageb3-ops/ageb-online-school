@@ -237,4 +237,232 @@ class SchoolTest(unittest.TestCase):
         self.assertNotIn(b"January - French",self.c.get("/tuition/payments").data)
         self.assertIn(b"No linked learners",self.c.get("/dashboard").data)
 
+
+    def test_edit_learner_and_individual_bill(self):
+        uid=self.ids["learner"]
+        edit=f"/admin/learners/{uid}/edit"
+        self.login("learner")
+        self.assertEqual(self.c.get(edit).status_code,403)
+        self.post(edit,dict(full_name="Changed",email="other@example.com"),"/dashboard",403)
+        self.login("admin")
+        self.assertIn(b"Edit details / tuition",self.c.get("/admin/users").data)
+        self.assertEqual(self.c.get(f"/admin/learners/{self.ids['admin']}/edit").status_code,404)
+        self.post(edit,dict(full_name="Corrected Learner",email="second@example.com"),edit,400)
+        self.post(edit,dict(full_name="Corrected Learner",email="invalid@"),edit,400)
+        self.post(edit,dict(full_name="Corrected Learner",email="Corrected@Example.com"),edit)
+        self.assertEqual(db.session.get(User,uid).email,"corrected@example.com")
+        self.assertEqual(db.session.get(User,uid).full_name,"Corrected Learner")
+        self.post("/admin/fees",dict(learner_id=uid,term="January",amount=150000,paid=75000),"/admin/fees")
+        models=app.extensions["ageb_models"];fid=models["Fee"].query.one().id
+        path=f"/admin/fees/{fid}/edit"
+        self.assertIn(b"Edit bill",self.c.get(edit).data)
+        self.post(path,dict(amount=50000,paid=75000,reason="Invalid amount"),path,400)
+        self.post(path,dict(amount=200000,paid=100000,reason=""),path,400)
+        self.post(path,dict(amount=200000,paid=100000,reason="Verified ledger correction"),path)
+        self.assertEqual(db.session.get(models["Fee"],fid).paid,100000)
+        self.login("corrected")
+        self.assertIn(b"50.0% paid",self.c.get("/dashboard").data)
+        self.assertEqual(self.c.get(path).status_code,403)
+        self.assertNotIn(b"Edit bill",self.c.get("/tuition/payments").data)
+
+    def test_manual_confirmation_undo_exactly_once(self):
+        uid=self.ids["learner"]
+        self.login("admin")
+        self.post("/admin/fees",dict(learner_id=uid,term="January",amount=150000,paid=0),"/admin/fees")
+        self.post("/admin/payment-methods",dict(code="bank",instructions="TEST ONLY",enabled="yes"),"/admin/payment-methods")
+        models=app.extensions["ageb_models"];fid=models["Fee"].query.one().id
+        self.login("learner")
+        self.post("/tuition/payments",dict(fee_id=fid,method="bank",reference="TEST-UNDO",amount=75000),"/tuition/payments")
+        cid=models["PaymentClaim"].query.one().id
+        undo=f"/admin/payments/{cid}/undo"
+        self.assertEqual(self.c.get(undo).status_code,403)
+        self.login("admin")
+        edit=f"/admin/fees/{fid}/edit"
+        self.post(edit,dict(amount=200000,reason="Pending payment"),edit,400)
+        self.post(f"/admin/payments/{cid}",dict(decision="Verified",externally_verified="yes"),"/admin/payments")
+        self.assertEqual(db.session.get(models["Fee"],fid).paid,75000)
+        self.assertIn(b"Undo confirmation",self.c.get("/admin/payments").data)
+        self.assertEqual(self.c.get(f"/tuition/receipt/{cid}").status_code,200)
+        self.post(edit,dict(amount=150000,paid=0,reason="Not allowed"),edit,400)
+        self.post(undo,dict(reason="Confirmed accidentally",confirm="wrong"),undo,400)
+        self.assertEqual(self.c.post(undo,data=dict(reason="Confirmed accidentally",confirm="UNDO")).status_code,400)
+        self.post(undo,dict(reason="Confirmed accidentally",confirm="UNDO"),undo)
+        self.assertEqual(db.session.get(models["PaymentClaim"],cid).status,"Pending")
+        self.assertEqual(db.session.get(models["Fee"],fid).paid,0)
+        self.assertEqual(self.c.get(f"/tuition/receipt/{cid}").status_code,404)
+        self.post(undo,dict(reason="Duplicate reversal",confirm="UNDO"),"/dashboard",400)
+        self.assertEqual(db.session.get(models["Fee"],fid).paid,0)
+        self.assertTrue(models["Audit"].query.filter(models["Audit"].action.contains("Confirmed accidentally")).first())
+        self.login("learner")
+        self.assertIn(b"0.0% paid",self.c.get("/dashboard").data)
+        self.login("admin")
+        self.post(f"/admin/payments/{cid}",dict(decision="Verified",externally_verified="yes"),"/admin/payments")
+        self.assertEqual(db.session.get(models["Fee"],fid).paid,75000)
+        self.post(edit,dict(amount=200000,reason="Updated tuition"),edit)
+        self.assertEqual(db.session.get(models["Fee"],fid).paid,75000)
+        self.post(f"/admin/users/{uid}/disable",{},"/admin/users")
+        self.post(f"/admin/learners/{uid}/delete",dict(confirm="DELETE"),"/admin/users",400)
+        self.assertIsNotNone(db.session.get(User,uid))
+
+    def test_delete_learner_and_dependent_records(self):
+        from sqlalchemy import text
+        db.session.commit()
+        db.session.execute(text("PRAGMA foreign_keys=ON"))
+        uid=self.ids["learner"]; pid=self.ids["parent"]; other=self.ids["second"]
+        models=app.extensions["ageb_models"]
+        room=Classroom(name="Test",level="Primary",subject="Maths",created_by_id=self.ids["teacher"])
+        db.session.add(room);db.session.flush()
+        assessment=models["Assessment"](room_id=room.id,kind="Examination",title="Test",questions="Question",total=10,due=date.today())
+        db.session.add(assessment);db.session.flush()
+        db.session.add_all([models["Enrollment"](learner_id=uid,room_id=room.id),
+                            models["Attendance"](learner_id=uid,room_id=room.id,day=date.today(),status="Present"),
+                            models["Submission"](learner_id=uid,assessment_id=assessment.id,answer="Answer"),
+                            models["ParentLink"](learner_id=uid,parent_id=pid),
+                            models["Fee"](learner_id=uid,term="Unpaid",amount=150000,paid=0),
+                            models["ProgrammeRequest"](learner_id=uid,course="french"),
+                            models["ResetRequired"](user_id=uid),
+                            models["Audit"](actor_id=uid,action="Changed account password"),
+                            models["Fee"](learner_id=other,term="Other",amount=150000,paid=0)])
+        db.session.commit()
+        path=f"/admin/learners/{uid}/delete"
+        self.login("teacher")
+        self.assertEqual(self.c.get(path).status_code,403)
+        self.post(path,dict(confirm="DELETE"),"/dashboard",403)
+        self.login("admin")
+        self.post(path,dict(confirm="DELETE"),"/admin/users",400)
+        self.post(f"/admin/users/{uid}/disable",{},"/admin/users")
+        self.assertIn(b"Permanently delete learner",self.c.get(path).data)
+        self.post(path,dict(confirm="wrong"),path,400)
+        self.post(path,dict(confirm="DELETE"),path)
+        self.assertIsNone(db.session.get(User,uid))
+        for model,key in (("Enrollment","learner_id"),("Attendance","learner_id"),("Submission","learner_id"),("ParentLink","learner_id"),("Fee","learner_id"),("ProgrammeRequest","learner_id"),("ResetRequired","user_id"),("Audit","actor_id")):
+            self.assertFalse(models[model].query.filter_by(**{key:uid}).first(),model)
+        self.assertIsNotNone(db.session.get(User,pid))
+        self.assertIsNotNone(db.session.get(User,other))
+        self.assertEqual(models["Fee"].query.filter_by(learner_id=other).count(),1)
+        self.assertEqual(Classroom.query.count(),1)
+        self.assertTrue(models["Audit"].query.filter(models["Audit"].action.contains("Permanently deleted")).first())
+
+    def test_deletion_protects_financial_records_and_stale_sessions(self):
+        models=app.extensions["ageb_models"];uid=self.ids["learner"]
+        self.login("admin")
+        self.post("/admin/fees",dict(learner_id=uid,term="January",amount=150000,paid=50000),"/admin/fees")
+        self.post(f"/admin/users/{uid}/disable",{},"/admin/users")
+        self.post(f"/admin/learners/{uid}/delete",dict(confirm="DELETE"),"/admin/users",400)
+        self.assertEqual(models["Fee"].query.one().paid,50000)
+        # Even a reused local SQLite id cannot revive a deleted account's old session.
+        temp=User(full_name="Temporary",email="temp@example.com",role="learner",active=True,approved=True)
+        temp.set_password("TestPassword!123");db.session.add(temp);db.session.commit();tid=temp.id
+        self.login("temp");old_client=self.c
+        self.login("admin")
+        self.post(f"/admin/users/{tid}/disable",{},"/admin/users")
+        self.post(f"/admin/learners/{tid}/delete",dict(confirm="DELETE"),"/admin/users")
+        replacement=User(id=tid,full_name="Replacement",email="replacement@example.com",role="learner",active=True,approved=True)
+        replacement.set_password("OtherPassword!123");db.session.add(replacement);db.session.commit()
+        self.assertEqual(old_client.get("/dashboard").status_code,302)
+
+
+    def test_live_class_access_and_lifecycle(self):
+        from live_classrooms import utc_now
+        models=app.extensions["ageb_models"]
+        learner=self.ids["learner"]
+        self.login("teacher")
+        self.post("/classrooms",dict(name="Live class",level="Primary",subject="Mathematics"),"/classrooms")
+        rid=Classroom.query.one().id
+        room=f"/classrooms/{rid}"
+        self.post(room+"/enrol",dict(learner_id=learner),room)
+        self.assertFalse(self.c.get(room+"/live/status").json["open"])
+        self.assertIn(b"Live classroom",self.c.get(room).data)
+        payload=dict(topic="Fractions",meeting_url="https://meet.google.com/abc-defg-hij?authuser=1",duration="60",host_ready="yes")
+        for unsafe in ["http://meet.google.com/abc-defg-hij","https://meet.google.com.evil.test/abc-defg-hij","https://meet.google.com@evil.test/abc-defg-hij","https://meet.google.com/lookup/foo","https://meet.google.com:443/abc-defg-hij"]:
+            self.post(room+"/live/start",dict(payload,meeting_url=unsafe),room,400)
+        self.assertEqual(self.c.post(room+"/live/start",data=payload).status_code,400)
+        self.login("other")
+        self.post(room+"/live/start",payload,"/dashboard",403)
+        self.login("learner")
+        self.post(room+"/live/start",payload,room,403)
+        self.assertNotIn("meet.google.com",self.c.get(room+"/live/join").location)
+        self.login("teacher")
+        self.post(room+"/live/start",payload,room)
+        self.post(room+"/live/start",payload,room,400)
+        self.assertIn(b"Open Google Meet",self.c.get(room).data)
+        self.assertEqual(self.c.get(room+"/live/join").location,"https://meet.google.com/abc-defg-hij")
+        self.login("learner")
+        state=self.c.get(room+"/live/status")
+        self.assertTrue(state.json["open"])
+        self.assertEqual(state.json["topic"],"Fractions")
+        self.assertNotIn(b"meet.google.com",state.data)
+        self.assertIn("no-store",state.headers["Cache-Control"])
+        self.assertIn(b"Join live class",self.c.get(room).data)
+        self.assertNotIn(b"abc-defg-hij",self.c.get(room).data)
+        self.assertEqual(self.c.get(room+"/live/join").location,"https://meet.google.com/abc-defg-hij")
+        self.assertEqual(self.c.get(room+"/live/join").headers["Referrer-Policy"],"no-referrer")
+        self.post(room+"/live/end",{},room,403)
+        for who in ["second","parent","other"]:
+            self.login(who)
+            self.assertEqual(self.c.get(room+"/live/status").status_code,403)
+            self.assertEqual(self.c.get(room+"/live/join").status_code,403)
+        self.login("admin")
+        self.post(room+"/live/end",{},room)
+        self.login("learner")
+        self.assertFalse(self.c.get(room+"/live/status").json["open"])
+        self.login("teacher")
+        self.post(room+"/live/start",payload,room)
+        models["LiveClass"].query.one().expires=utc_now()-timedelta(minutes=1)
+        db.session.commit()
+        self.assertFalse(self.c.get(room+"/live/status").json["open"])
+        self.post(room+"/live/start",payload,room)
+        self.login("admin")
+        self.post(room+"/assign-teacher",dict(teacher_id=self.ids["other"]),room)
+        self.assertFalse(self.c.get(room+"/live/status").json["open"])
+        self.login("other")
+        self.post(room+"/live/start",payload,room)
+        self.login("admin")
+        self.post(f"/admin/users/{self.ids['other']}/disable",{},"/admin/users")
+        self.login("learner")
+        self.assertFalse(self.c.get(room+"/live/status").json["open"])
+        self.assertNotIn("meet.google.com",self.c.get(room+"/live/join").location)
+        self.assertEqual(self.c.get("/classrooms").status_code,200)
+
+    def test_private_pdf_materials(self):
+        models=app.extensions["ageb_models"]
+        self.login("teacher")
+        self.post("/classrooms",dict(name="Private PDF",level="Primary",subject="English"),"/classrooms")
+        rid=Classroom.query.one().id
+        room=f"/classrooms/{rid}"
+        self.post(room+"/enrol",dict(learner_id=self.ids["learner"]),room)
+        self.post(room+"/lesson",dict(title="Empty"),room,400)
+        self.post(room+"/lesson",dict(title="Bad",pdf=(BytesIO(b"not pdf"),"notes.pdf")),room,400)
+        raw=b"%PDF-1.4\nExample material"
+        self.post(room+"/lesson",dict(title="PDF notes",pdf=(BytesIO(raw),"notes.pdf")),room)
+        lid=models["Lesson"].query.one().id
+        self.login("admin")
+        self.post(room+"/assessment",dict(kind="Examination",title="PDF examination",total=50,due=(date.today()+timedelta(days=1)).isoformat(),pdf=(BytesIO(raw),"paper.pdf")),room)
+        aid=models["Assessment"].query.one().id
+        lesson_url=f"/lessons/{lid}/download"
+        exam_url=f"/assessment/{aid}/download"
+        for who in ["admin","teacher","learner"]:
+            self.login(who)
+            self.assertIn(b"PDF notes",self.c.get(room).data)
+            self.assertIn(b"Download PDF paper",self.c.get(f"/assessment/{aid}").data)
+            for url in (lesson_url,exam_url):
+                response=self.c.get(url)
+                self.assertEqual(response.status_code,200)
+                self.assertEqual(response.data,raw)
+                self.assertIn("attachment",response.headers["Content-Disposition"])
+                self.assertIn("no-store",response.headers["Cache-Control"])
+        for who in ["other","second","parent"]:
+            self.login(who)
+            for url in (room,lesson_url,exam_url,f"/assessment/{aid}"):
+                self.assertEqual(self.c.get(url).status_code,403)
+        self.c=app.test_client()
+        for url in (lesson_url,exam_url):
+            self.assertEqual(self.c.get(url).status_code,302)
+        self.login("learner")
+        self.post(room+"/lesson",dict(title="Forbidden",notes="No"),room,403)
+        learner=db.session.get(User,self.ids["learner"])
+        learner.approved=False;db.session.commit()
+        for url in (room,lesson_url,exam_url):
+            self.assertEqual(self.c.get(url).status_code,302)
+
 if __name__=="__main__": unittest.main()

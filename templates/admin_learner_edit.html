@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Edit learner | AGEB{% endblock %}
+{% block content %}
+<div class="heading-row"><div><p class="eyebrow">Administration</p><h1>Edit learner</h1></div><a class="button secondary" href="{{ url_for('admin_users') }}">Back to accounts</a></div>
+<section class="form-card">
+<h2>Account details</h2>
+<p>Correct the learner's name and sign-in email. Verify the new address with the learner or their guardian before saving.</p>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Full name<input name="full_name" value="{{ learner.full_name }}" maxlength="120" required></label>
+<label>Email address<input type="email" name="email" value="{{ learner.email }}" maxlength="255" required></label>
+<p>Account: {{ 'Active' if learner.active else 'Disabled' }} · {{ 'Approved' if learner.approved else 'Pending approval' }}</p>
+<button class="button" type="submit">Save learner details</button>
+</form>
+</section>
+<div class="heading-row"><h2>Individual tuition bills</h2>{% if learner.active and learner.approved %}<a class="button" href="{{ url_for('fees',learner_id=learner.id) }}">Add tuition bill</a>{% endif %}</div>
+{% with summaries=summarize_tuition([learner],fees) %}{% include "tuition_summary.html" %}{% endwith %}
+{% include "fee_table.html" %}
+<p><a href="{{ url_for('review_payments') }}">Review or undo manual payment confirmations →</a></p>
+<section class="form-card"><h2>Remove learner</h2><p>Disable access first. Permanent deletion is available only for learners without payments or transaction history.</p><a class="small-button danger-button" href="{{ url_for('admin_delete_learner',uid=learner.id) }}">Review permanent deletion</a></section>
+{% endblock %}

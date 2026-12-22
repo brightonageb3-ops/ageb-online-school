@@ -1,0 +1,57 @@
+<link rel="stylesheet" href="{{ url_for('static', filename='css/live-class.css') }}">
+<section class="live-panel tile" aria-labelledby="live-heading"
+  {% if not manage %}data-live-status="{{ url_for('live_status', rid=room.id) }}"{% endif %}>
+  <div class="live-heading">
+    <div><h2 id="live-heading">Live classroom</h2><p>Video lessons, audio discussion and teacher screen sharing via Google Meet.</p></div>
+    <span class="live-indicator {% if live_class %}is-open{% endif %}" id="live-indicator" role="status">
+      {% if live_class %}Joining open{% else %}Joining closed{% endif %}
+    </span>
+  </div>
+  <div id="live-active" {% if not live_class %}hidden{% endif %}>
+    <h3 id="live-topic">{{ live_class.topic if live_class else '' }}</h3>
+    <p>Opened by <strong id="live-host">{{ live_class.host.full_name if live_class else '' }}</strong></p>
+    <p><a class="button live-join" id="live-join" href="{{ url_for('live_join', rid=room.id) }}" target="_blank" rel="noopener noreferrer">{% if manage %}Open Google Meet{% else %}Join live class{% endif %} ↗</a></p>
+    {% if manage %}
+    <ol class="live-instructions">
+      <li>Allow your camera and microphone in Meet; admit only your enrolled learners.</li>
+      <li>Select <strong>Present now</strong> to share a tab, a document window or your screen.</li>
+      <li>When finished, end the meeting for everyone in Meet, then close joining here.</li>
+    </ol>
+    <form method="post" action="{{ url_for('live_end', rid=room.id) }}" class="live-end-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="button danger-button" type="submit">Close joining</button>
+    </form>
+    <p class="muted">Closing joining here does not disconnect anyone already in Meet. If the link is shared outside AGEB, Meet's admission settings apply.</p>
+    {% else %}
+    <p class="muted">Meet opens separately. Allow the microphone or camera when needed and wait for your teacher to admit you. You can keep your camera off and use audio only.</p>
+    {% endif %}
+  </div>
+  <div id="live-waiting" {% if live_class %}hidden{% endif %}>
+    {% if manage %}
+    <div class="live-setup">
+      <div>
+        <h3>Prepare a meeting</h3>
+        <ol class="live-instructions">
+          <li><a href="https://meet.google.com/" target="_blank" rel="noopener noreferrer">Open Google Meet ↗</a> and create a new meeting.</li>
+          <li>Copy its meeting link. Set host and admission controls in Meet. Avoid unrestricted access and use a new link per lesson.</li>
+          <li>Open the joining window here when ready to teach.</li>
+        </ol>
+        <p class="muted">Share only material intended for the class. Prefer a single window or tab rather than your whole desktop.</p>
+      </div>
+      <form method="post" action="{{ url_for('live_start', rid=room.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>Lesson topic<input name="topic" required maxlength="150" placeholder="e.g. Fractions"></label>
+        <label>Google Meet link<input name="meeting_url" type="url" required maxlength="500" placeholder="https://meet.google.com/abc-defg-hij"></label>
+        <label>Joining window<select name="duration"><option value="30">30 minutes</option><option value="60" selected>60 minutes</option><option value="90">90 minutes</option><option value="120">120 minutes</option></select></label>
+        <p class="muted">This controls availability of the school join button, not Meet's call duration or limits.</p>
+        <label class="live-confirm"><input type="checkbox" name="host_ready" value="yes" required> I will manage participant admission in Meet and allow only the learners in this class.</label>
+        <button class="button" type="submit">Open class to learners</button>
+      </form>
+    </div>
+    {% else %}
+    <p>No live class is open at the moment. The join button will appear when your teacher opens a lesson.</p>
+    {% endif %}
+  </div>
+  {% if not manage %}<p class="muted live-refresh" id="live-refresh">Checks for an open lesson while this page is visible. <a href="{{ url_for('classroom', rid=room.id) }}">Refresh now</a>.</p><noscript><p>Refresh this page to check for a live lesson.</p></noscript>{% endif %}
+</section>
+{% if not manage %}<script src="{{ url_for('static', filename='js/live-class.js') }}" defer></script>{% endif %}

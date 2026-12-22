@@ -1,5 +1,7 @@
 import os
 import secrets
+import hashlib
+import hmac
 from course_catalog import COURSES
 from flask import Response
 from functools import wraps
@@ -51,6 +53,13 @@ class User(UserMixin, db.Model):
     def check_password(self, password):
         return check_password_hash(self.password_hash, password)
 
+    def get_id(self):
+        # Binding sessions to the current password hash prevents deleted IDs from
+        # reviving a former user's session if SQLite ever reuses an integer ID.
+        fingerprint = hmac.new(app.config["SECRET_KEY"].encode(),
+                               self.password_hash.encode(), hashlib.sha256).hexdigest()
+        return f"{self.id}:{fingerprint}"
+
 
 class Classroom(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -65,10 +74,11 @@ class Classroom(db.Model):
 @login_manager.user_loader
 def load_user(user_id):
     try:
-        user = db.session.get(User, int(user_id))
-    except (ValueError, TypeError):
+        uid, _ = user_id.split(":", 1)
+        user = db.session.get(User, int(uid))
+    except (AttributeError, ValueError, TypeError):
         return None
-    return user if user and user.active and user.approved else None
+    return user if user and user.active and user.approved and hmac.compare_digest(user.get_id(), user_id) else None
 
 def roles_required(*roles):
     def decorator(view):
@@ -183,7 +193,8 @@ def classrooms():
     elif current_user.role == "parent":
         return redirect(url_for("reports"))
     rooms = query.order_by(Classroom.level, Classroom.name, Classroom.subject).all()
-    return render_template("classrooms.html", classrooms=rooms)
+    return render_template("classrooms.html", classrooms=rooms,
+                           live_rooms=app.extensions["ageb_live_rooms"]([r.id for r in rooms]))
 
 
 @app.route("/admin/users")
@@ -275,6 +286,10 @@ from expanded_modules import install_expanded
 install_expanded(app,db,User,roles_required)
 from gateway import install_gateway
 install_gateway(app,db,User,roles_required,csrf)
+from learner_management import install_learner_management
+install_learner_management(app,db,User,Classroom,roles_required)
+from live_classrooms import install_live_classrooms
+install_live_classrooms(app, db, User, Classroom, roles_required)
 
 @app.get("/robots.txt")
 def robots():
@@ -288,7 +303,7 @@ def sitemap():
 def protect_response(response):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
-    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     response.headers["Content-Security-Policy"] = "default-src 'self'; style-src 'self'; img-src 'self' data:; script-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'"
     if request.endpoint not in ("home","courses","static","robots","sitemap","health"):
         response.headers["Cache-Control"] = "no-store"

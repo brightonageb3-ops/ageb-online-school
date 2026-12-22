@@ -158,6 +158,37 @@ def install_expanded(app,db,User,roles_required):
         audit(f"Manual payment claim {cid} {decision.lower()}");db.session.commit()
         flash("Payment review saved.","success")
         return redirect(url_for("review_payments"))
+    @app.route("/admin/payments/<int:cid>/undo", methods=["GET", "POST"])
+    @roles_required("admin")
+    def undo_payment_confirmation(cid):
+        query=PaymentClaim.query.filter_by(id=cid)
+        if request.method=="POST":
+            query=query.populate_existing().with_for_update()
+        claim=query.first_or_404()
+        if claim.status!="Verified":
+            abort(400,description="Only a currently verified manual payment can be undone.")
+        if request.method=="POST":
+            reason=request.form.get("reason","").strip()
+            if not 3<=len(reason)<=100 or request.form.get("confirm")!="UNDO":
+                abort(400,description="Provide a correction reason and type UNDO.")
+            # Reverse the school ledger credit exactly once. This is not a refund.
+            changed=Fee.query.filter(Fee.id==claim.fee_id,Fee.paid>=claim.amount).update(
+                {Fee.paid:Fee.paid-claim.amount},synchronize_session=False)
+            if changed!=1:
+                db.session.rollback()
+                abort(400,description="The recorded balance is inconsistent. Reconcile this bill before correcting it.")
+            old_reviewer=claim.reviewed_by
+            old_time=claim.reviewed_at.isoformat() if claim.reviewed_at else "unknown"
+            updated=PaymentClaim.query.filter_by(id=cid,status="Verified").update(
+                dict(status="Pending",reviewed_by=None,reviewed_at=None),synchronize_session=False)
+            if updated!=1:
+                db.session.rollback()
+                abort(400,description="The payment has already changed. Refresh the review page.")
+            audit(f"Undid manual confirmation {cid}, UGX {claim.amount}; previous reviewer {old_reviewer} at {old_time}. Reason: {reason}")
+            db.session.commit()
+            flash("Confirmation undone. Payment returned to Pending; balance corrected and receipt no longer valid on the website.","success")
+            return redirect(url_for("review_payments"))
+        return render_template("undo_payment.html",claim=claim)
     @app.get("/tuition/receipt/<int:cid>")
     @roles_required("admin","learner","parent")
     def payment_receipt(cid):
