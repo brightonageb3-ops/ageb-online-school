@@ -1,0 +1,3 @@
+{% extends "base.html" %}{% block title %}Certificate verification | AGEB{% endblock %}{% block content %}
+<section class="form-card"><img class="verify-logo" src="{{ url_for('static',filename='images/ageb-logo.webp') }}" alt="AGEB badge"><h1>{{ 'Revoked certificate' if certificate.revoked else 'Valid school certificate' }}</h1><h2>{{ certificate.holder_name }}</h2><p>{{ certificate.course_name }} · {{ certificate.assessment_name }}</p><p>{{ certificate.mark }}/{{ certificate.total }} marks · Issued {{ certificate.issued.strftime('%d %b %Y') }}</p><p>This verification applies only to the school-issued completion record, not a national qualification.</p><a class="button" href="{{ url_for('certificates') }}">Certificates</a></section>
+{% endblock %}

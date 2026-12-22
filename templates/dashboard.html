@@ -4,6 +4,14 @@
 <section class="tile dashboard-next"><div class="heading-row"><h2>Upcoming lessons</h2><a href="{{ url_for('timetable') }}">Full timetable →</a></div>
 {% if upcoming %}<div class="next-list">{% for entry in upcoming %}<article><strong>{{ entry.day.strftime('%a, %d %b') }} · {{ entry.start_time.strftime('%H:%M') }} EAT</strong><h3>{{ entry.title }}</h3><p>{{ entry.room.name }}</p>{% if current_user.role!='parent' %}<a href="{{ url_for('classroom',rid=entry.room_id) }}">Open classroom →</a>{% endif %}</article>{% endfor %}</div>{% else %}<p class="muted">No upcoming lessons on your timetable.</p>{% endif %}</section>
 <div class="grid">
+<article class="tile"><h2>School certificates</h2><p>Generate eligible completion certificates and verify issued records.</p><a href="{{ url_for('certificates') }}">Certificates →</a></article>
+{% if current_user.role=='admin' %}
+<article class="tile"><h2>Teacher management</h2><p>Manage staff profiles, classroom assignments and teaching activity.</p><a href="{{ url_for('teachers') }}">Manage teachers →</a></article>
+<article class="tile"><h2>Income and expenditure</h2><p>Private school cashbook and tuition summaries.</p><a href="{{ url_for('cashbook') }}">Open cashbook →</a></article>
+{% elif current_user.role=='teacher' %}
+<article class="tile"><h2>My teaching activity</h2><p>View your profile and classroom activity report.</p><a href="{{ url_for('teacher_profile',uid=current_user.id) }}">Teaching activity →</a></article>
+{% endif %}
+
 <article class="tile"><h2>Announcements</h2><p>School and classroom notices.</p><a href="{{ url_for('announcements') }}">Open announcements →</a></article>
 <article class="tile"><h2>Digital identity card</h2><p>Print your school ID with a secure QR verification code.</p><a href="{{ url_for('my_school_card') }}">My identity card →</a></article>
 {% if current_user.role != 'parent' %}<article class="tile"><h2>School library</h2><p>Find private PDF learning resources.</p><a href="{{ url_for('school_library') }}">Open library →</a></article>{% endif %}
