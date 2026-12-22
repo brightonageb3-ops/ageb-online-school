@@ -1,0 +1,28 @@
+
+name: AGEB lesson reminders
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ageb-reminders
+  cancel-in-progress: false
+
+jobs:
+  send:
+    if: vars.AGEB_REMINDERS_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Send lesson reminders
+        env:
+          REMINDER_TOKEN: ${{ secrets.AGEB_REMINDER_TOKEN }}
+        run: |
+          test -n "$REMINDER_TOKEN"
+          curl --fail --silent --show-error --max-time 65 \
+            --request POST \
+            --header "Authorization: Bearer $REMINDER_TOKEN" \
+            https://ageb-online-school.onrender.com/jobs/lesson-reminders
