@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 import re
 from urllib.parse import urlsplit
 
-from flask import abort, flash, jsonify, redirect, request, url_for
+from flask import abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user
 
 
@@ -43,7 +43,27 @@ def install_live_classrooms(app, db, User, Classroom, roles_required):
         expires = db.Column(db.DateTime, nullable=False)
         host = db.relationship(User)
 
-    models["LiveClass"] = LiveClass
+    class LiveLessonRecord(db.Model):
+        __tablename__ = "live_lesson_record"
+        id = db.Column(db.Integer, primary_key=True)
+        room_id = db.Column(db.Integer, db.ForeignKey("classroom.id"), nullable=False, index=True)
+        host_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
+        topic = db.Column(db.String(150), nullable=False)
+        opened_at = db.Column(db.DateTime, nullable=False)
+        expires = db.Column(db.DateTime, nullable=False)
+        closed_at = db.Column(db.DateTime)
+        room = db.relationship(Classroom)
+        host = db.relationship(User)
+
+    class LiveAttendance(db.Model):
+        __tablename__ = "live_attendance"
+        lesson_id = db.Column(db.Integer, db.ForeignKey("live_lesson_record.id"), primary_key=True)
+        learner_id = db.Column(db.Integer, db.ForeignKey("user.id"), primary_key=True)
+        checked_in_at = db.Column(db.DateTime)
+        status = db.Column(db.String(15), nullable=False, default="Pending")
+        learner = db.relationship(User)
+
+    models.update(LiveClass=LiveClass, LiveLessonRecord=LiveLessonRecord, LiveAttendance=LiveAttendance)
 
     def can_manage(room):
         return current_user.role == "admin" or (
@@ -77,8 +97,20 @@ def install_live_classrooms(app, db, User, Classroom, roles_required):
     def active(rid):
         return active_rooms([rid]).get(rid)
 
+    def close_history(rid):
+        # Retain history; expiration closes the joining window, never the Meet call.
+        now = utc_now()
+        for lesson in LiveLessonRecord.query.filter_by(room_id=rid,closed_at=None).all():
+            lesson.closed_at = min(now,lesson.expires)
+
     def close(rid):
+        close_history(rid)
         LiveClass.query.filter_by(room_id=rid).delete(synchronize_session=False)
+
+    def history_for(session):
+        return LiveLessonRecord.query.filter_by(room_id=session.room_id,expires=session.expires,
+                                                 closed_at=None).order_by(LiveLessonRecord.id.desc()).first()
+
 
     def audit(message):
         db.session.add(Audit(actor_id=current_user.id, action=message))
@@ -105,15 +137,25 @@ def install_live_classrooms(app, db, User, Classroom, roles_required):
         if request.form.get("host_ready") != "yes":
             abort(400, description="Confirm that you will host the meeting and check learner admission.")
         # Classroom row lock serializes competing starts on PostgreSQL.
+        close_history(rid)
+        opened = utc_now()
+        expiry = opened + timedelta(minutes=int(duration))
+        record = LiveLessonRecord(room_id=rid,host_id=current_user.id,topic=topic,opened_at=opened,expires=expiry)
+        db.session.add(record)
+        db.session.flush()
+        roster = (Enrollment.query.join(User,Enrollment.learner_id==User.id)
+                  .filter(Enrollment.room_id==rid,User.role=="learner",User.approved.is_(True),User.active.is_(True)).all())
+        for entry in roster:
+            db.session.add(LiveAttendance(lesson_id=record.id,learner_id=entry.learner_id,status="Pending"))
         existing = db.session.get(LiveClass, rid)
         if existing:
             existing.host_id = current_user.id
             existing.topic = topic
             existing.meeting_url = link
-            existing.expires = utc_now() + timedelta(minutes=int(duration))
+            existing.expires = expiry
         else:
             db.session.add(LiveClass(room_id=rid, host_id=current_user.id, topic=topic,
-                                     meeting_url=link, expires=utc_now() + timedelta(minutes=int(duration))))
+                                     meeting_url=link, expires=expiry))
         audit(f"Opened live classroom {rid}")
         db.session.commit()
         flash("Joining is now open. Open Google Meet to conduct the lesson.", "success")
@@ -144,15 +186,73 @@ def install_live_classrooms(app, db, User, Classroom, roles_required):
         return jsonify(open=True, topic=session.topic, host=session.host.full_name,
                        expires=end.isoformat(), join_url=url_for("live_join", rid=rid))
 
-    @app.get("/classrooms/<int:rid>/live/join")
+    @app.route("/classrooms/<int:rid>/live/join",methods=["GET","POST"])
     @roles_required("admin", "teacher", "learner")
     def live_join(rid):
-        room = room_for(rid)
+        room = room_for(rid,locked=request.method=="POST")
         access(room)
         session = active(rid)
         if not session:
             flash("Joining is closed. Wait for the teacher to open a live class.", "info")
             return redirect(url_for("classroom", rid=rid))
-        response = redirect(meet_link(session.meeting_url))
+        # A POST from the actual learner button is a check-in attempt only.
+        # GET navigation/prefetch must never record attendance.
+        destination = meet_link(session.meeting_url)
+        if request.method=="POST" and current_user.role=="learner":
+            record = history_for(session)
+            if record:
+                row = db.session.get(LiveAttendance,(record.id,current_user.id))
+                if row is None:
+                    row=LiveAttendance(lesson_id=record.id,learner_id=current_user.id,status="Pending")
+                    db.session.add(row)
+                if row.checked_in_at is None:
+                    row.checked_in_at=utc_now()
+                db.session.commit()
+        response = redirect(destination,code=303 if request.method=="POST" else 302)
         response.headers["Referrer-Policy"] = "no-referrer"
         return response
+
+    @app.get("/classrooms/<int:rid>/live/attendance")
+    @roles_required("admin","teacher")
+    def live_attendance_register(rid):
+        room=room_for(rid)
+        if not can_manage(room): abort(403)
+        rows=LiveLessonRecord.query.filter_by(room_id=rid).order_by(LiveLessonRecord.opened_at.desc()).limit(100).all()
+        ids=[lesson.id for lesson in rows]
+        counts={}
+        for lesson_id,status,n in (db.session.query(LiveAttendance.lesson_id,LiveAttendance.status,db.func.count())
+                                    .filter(LiveAttendance.lesson_id.in_(ids))
+                                    .group_by(LiveAttendance.lesson_id,LiveAttendance.status).all()):
+            counts.setdefault(lesson_id,{})[status]=n
+        current=active(rid)
+        current_record=history_for(current) if current else None
+        return render_template("live_attendance_register.html",room=room,rows=rows,counts=counts,active_record_id=current_record.id if current_record else None)
+
+    @app.route("/classrooms/<int:rid>/live/attendance/<int:lid>",methods=["GET","POST"])
+    @roles_required("admin","teacher")
+    def live_attendance_review(rid,lid):
+        room=room_for(rid,locked=request.method=="POST")
+        if not can_manage(room): abort(403)
+        lesson=LiveLessonRecord.query.filter_by(id=lid,room_id=rid).first_or_404()
+        rows=(LiveAttendance.query.filter_by(lesson_id=lid).join(User,LiveAttendance.learner_id==User.id)
+              .order_by(User.full_name, User.id).all())
+        if request.method=="POST":
+            # Require a complete, exact roster. Refresh if another learner joined.
+            fields={f"status_{row.learner_id}" for row in rows}
+            submitted={k for k in request.form if k.startswith("status_")}
+            if fields!=submitted:
+                abort(400,description="The roster changed. Reload the attendance page and review again.")
+            allowed={"Pending","Present","Absent","Excused"}
+            updated=0
+            for row in rows:
+                state=request.form.get(f"status_{row.learner_id}","")
+                if state not in allowed: abort(400,description="Invalid attendance status.")
+                if state!=row.status:
+                    old=row.status
+                    row.status=state
+                    audit(f"Live lesson {lid}, learner {row.learner_id}: {old} -> {state}")
+                    updated+=1
+            db.session.commit()
+            flash(f"Saved attendance; {updated} learner record(s) changed.","success")
+            return redirect(url_for("live_attendance_review",rid=rid,lid=lid))
+        return render_template("live_attendance_review.html",room=room,lesson=lesson,rows=rows,now=utc_now())

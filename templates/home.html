@@ -1,18 +1,18 @@
 {% extends "base.html" %}
 {% block title %}AGEB ONLINE SCHOOL | Education Without Limits{% endblock %}
 {% block content %}
-<section class="hero">
+<section class="hero hero-stage8">
   <div>
-    <p class="eyebrow">Online education in Uganda</p>
+    <p class="eyebrow hero-kicker">Online education in Uganda</p>
     <h1>AGEB ONLINE SCHOOL<br><span>Education Without Limits.</span></h1>
-    <p class="lead"><strong>Education Without Limits.</strong> We provide online teaching for Primary, O’Level and A’Level learners, covering all subjects at each level. We also offer Kiswahili, Arabic, French, adult education and computer short courses.</p>
+    <p class="lead">Learn with live teachers, flexible lessons and a secure learner portal. All subjects from Primary to A’Level, plus languages, adult education and computer skills.</p>
     <div class="actions"><a class="button" href="{{ url_for('register') }}">Register as a learner</a><a class="button secondary" href="{{ url_for('login') }}">Sign in</a></div>
-  </div>
+  <div class="hero-features"><span>Live teaching</span><span>PDF resources</span><span>Progress reports</span></div></div>
   <figure class="hero-photo"><img src="{{ url_for('static',filename='images/online-learning.png') }}" alt="Illustration of Ugandan learners studying online"><figcaption>Illustrative image · online learning</figcaption></figure>
 </section>
 
 <section class="programmes" id="programmes">
-  <div class="section-heading"><p class="eyebrow">OUR PROGRAMMES</p><h2>Study at the level that suits you</h2></div>
+  <div class="section-heading"><h2>Study at the level that suits you</h2></div>
   <div class="grid">
     <article class="tile"><h2>Primary Education</h2><p>We teach <strong>all Primary-level subjects</strong>, supporting learners from foundational skills through P7 preparation.</p><p class="programme-note">Primary 2 to Primary 7</p></article>
     <article class="tile"><h2>O’Level Education</h2><p>We teach <strong>all O’Level subjects</strong> to support learners through their secondary education.</p><p class="programme-note">Ordinary Level</p></article>
@@ -41,9 +41,9 @@
 </section>
 
 <section class="school-story"><figure class="story-photo"><img src="{{ url_for('static',filename='images/online-teacher.png') }}" alt="Illustration of a teacher guiding an online lesson"><figcaption>Illustrative image · teacher-led learning</figcaption></figure><div><p class="eyebrow">Learn from wherever you are</p><h2>Quality teaching. Flexible access.</h2><p>AGEB ONLINE SCHOOL supports learners with structured online lessons, learning materials, academic practice and teacher feedback. Our school is located in Kira-Kito, Wakiso District, Uganda.</p><a class="button secondary" href="https://wa.me/256769793990">Ask about learning arrangements</a></div></section><section class="grid learning-grid">
-  <article class="tile"><h2>Learn</h2><p>Access lessons, notes and learning materials through your learner account as they are added to the platform.</p></article>
+  <article class="tile"><h2>Join live lessons</h2><p>Check your timetable, attend video and audio classes, and follow your teacher’s screen presentations.</p></article>
   <article class="tile"><h2>Practise</h2><p>Complete assignments and online examinations published by your teachers.</p></article>
-  <article class="tile"><h2>Progress</h2><p>Receive learning support and follow your progress with guidance from teachers and school administrators.</p></article>
+  <article class="tile"><h2>Progress</h2><p>View marked work, attendance and printable progress reports from your learner account.</p></article>
 </section>
 
 <section class="callout" id="contact">

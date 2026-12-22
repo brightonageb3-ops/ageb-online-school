@@ -465,4 +465,138 @@ class SchoolTest(unittest.TestCase):
         for url in (room,lesson_url,exam_url):
             self.assertEqual(self.c.get(url).status_code,302)
 
+
+    def test_timetable_roles_repeat_conflicts_and_cancel(self):
+        from academic_planning import local_today
+        models=app.extensions["ageb_models"]
+        self.login("teacher")
+        self.post("/classrooms",dict(name="Maths group",level="Primary",subject="Maths"),"/classrooms")
+        rid=Classroom.query.one().id
+        room=f"/classrooms/{rid}"
+        self.post(room+"/enrol",dict(learner_id=self.ids["learner"]),room)
+        today=local_today()
+        form=dict(room_id=rid,title="Fractions workshop",day=today.isoformat(),start_time="09:00",end_time="10:00",weeks="3")
+        self.post("/timetable/create",form,"/timetable")
+        self.assertEqual(models["ScheduleEntry"].query.count(),3)
+        first=models["ScheduleEntry"].query.order_by(models["ScheduleEntry"].day).first()
+        sid=first.id
+        page=self.c.get("/timetable?week="+today.isoformat())
+        self.assertIn(b"Fractions workshop",page.data)
+        self.assertIn(b"09:00",page.data)
+        self.post("/timetable/create",dict(form,start_time="09:30"),"/timetable",400)
+        self.post("/timetable/create",dict(form,start_time="12:00",end_time="11:00"),"/timetable",400)
+        self.post("/timetable/create",dict(form,day=(today-timedelta(days=1)).isoformat()),"/timetable",400)
+        self.post(f"/timetable/{sid}/edit",dict(title="Updated fractions",day=today.isoformat(),start_time="11:00",end_time="12:00"),"/timetable")
+        self.assertEqual(db.session.get(models["ScheduleEntry"],sid).title,"Updated fractions")
+        self.login("other")
+        self.post("/timetable/create",form,"/dashboard",403)
+        self.assertEqual(self.c.get(f"/timetable?room={rid}").status_code,403)
+        self.login("second")
+        self.assertNotIn(b"Updated fractions",self.c.get("/timetable").data)
+        self.login("learner")
+        self.assertIn(b"Updated fractions",self.c.get("/timetable").data)
+        self.post("/timetable/create",form,"/timetable",403)
+        self.login("admin")
+        self.post("/admin/parents",dict(parent_id=self.ids["parent"],learner_id=self.ids["learner"]),"/admin/parents")
+        self.post(f"/timetable/{sid}/cancel",{},"/timetable")
+        self.login("parent")
+        page=self.c.get("/timetable")
+        self.assertIn(b"Updated fractions",page.data)
+        self.assertIn(b"Cancelled",page.data)
+        self.login("otherparent")
+        self.assertNotIn(b"Updated fractions",self.c.get("/timetable").data)
+
+    def test_live_checkin_and_teacher_verified_attendance(self):
+        models=app.extensions["ageb_models"]
+        self.login("teacher")
+        self.post("/classrooms",dict(name="Live attendance",level="Primary",subject="English"),"/classrooms")
+        rid=Classroom.query.one().id
+        room=f"/classrooms/{rid}"
+        self.post(room+"/enrol",dict(learner_id=self.ids["learner"]),room)
+        self.post(room+"/enrol",dict(learner_id=self.ids["second"]),room)
+        self.post(room+"/live/start",dict(topic="Reading",meeting_url="https://meet.google.com/abc-defg-hij",duration="60",host_ready="yes"),room)
+        record=models["LiveLessonRecord"].query.one()
+        lid=record.id
+        uid=self.ids["learner"]
+        other=self.ids["second"]
+        self.assertEqual(models["LiveAttendance"].query.count(),2)
+        path=room+f"/live/attendance/{lid}"
+        self.login("learner")
+        self.assertEqual(self.c.get(path).status_code,403)
+        self.assertEqual(self.c.get(room+"/live/join").status_code,302)
+        row=db.session.get(models["LiveAttendance"],(lid,uid))
+        self.assertIsNone(row.checked_in_at)
+        response=self.post(room+"/live/join",{},room,303)
+        self.assertEqual(response.location,"https://meet.google.com/abc-defg-hij")
+        row=db.session.get(models["LiveAttendance"],(lid,uid))
+        initial=row.checked_in_at
+        self.assertIsNotNone(initial)
+        self.assertEqual(row.status,"Pending")
+        self.post(room+"/live/join",{},room,303)
+        self.assertEqual(db.session.get(models["LiveAttendance"],(lid,uid)).checked_in_at,initial)
+        self.login("other")
+        self.assertEqual(self.c.get(path).status_code,403)
+        self.login("teacher")
+        self.assertIn(b"First AGEB check-in",self.c.get(path).data)
+        self.post(path,{f"status_{uid}":"Present"},path,400)
+        self.post(path,{f"status_{uid}":"Present",f"status_{other}":"Invalid"},path,400)
+        self.post(path,{f"status_{uid}":"Present",f"status_{other}":"Absent"},path)
+        self.post(room+"/live/end",{},room)
+        self.assertIsNotNone(db.session.get(models["LiveLessonRecord"],lid).closed_at)
+        self.assertEqual(db.session.get(models["LiveAttendance"],(lid,uid)).status,"Present")
+        self.assertEqual(db.session.get(models["LiveAttendance"],(lid,other)).status,"Absent")
+        self.assertIn(b"Reading",self.c.get(room+"/live/attendance").data)
+        self.assertTrue(models["Audit"].query.filter(models["Audit"].action.contains("Pending -> Present")).first())
+        # Permanent deletion of a nonfinancial learner removes the new dependent records.
+        self.login("admin")
+        self.post(f"/admin/users/{uid}/disable",{},"/admin/users")
+        self.post(f"/admin/learners/{uid}/delete",dict(confirm="DELETE"),"/admin/users")
+        self.assertIsNone(db.session.get(models["LiveAttendance"],(lid,uid)))
+        self.assertIsNotNone(db.session.get(models["LiveLessonRecord"],lid))
+
+    def test_report_card_weighted_marks_and_permission_scope(self):
+        from academic_planning import local_today
+        from live_classrooms import utc_now
+        models=app.extensions["ageb_models"]
+        uid=self.ids["learner"]
+        today=local_today()
+        a=Classroom(name="Mathematics group",level="Primary",subject="Mathematics",created_by_id=self.ids["teacher"])
+        b=Classroom(name="Private French group",level="Languages",subject="French",created_by_id=self.ids["other"])
+        db.session.add_all([a,b]);db.session.flush()
+        db.session.add_all([models["Enrollment"](room_id=a.id,learner_id=uid),models["Enrollment"](room_id=b.id,learner_id=uid)])
+        for room,title,total,mark,day in ((a,"Quiz A",20,18,today),(a,"Quiz B",40,20,today),(a,"Unmarked",25,None,today),(b,"French exam",100,90,today),(a,"Earlier",30,30,today-timedelta(days=40))):
+            task=models["Assessment"](room_id=room.id,title=title,kind="Assignment",questions="Demo",total=total,due=day)
+            db.session.add(task);db.session.flush()
+            db.session.add(models["Submission"](assessment_id=task.id,learner_id=uid,answer="Demo",mark=mark))
+        db.session.add(models["Attendance"](room_id=a.id,learner_id=uid,day=today,status="Present"))
+        lesson=models["LiveLessonRecord"](room_id=a.id,host_id=self.ids["teacher"],topic="Demo live",opened_at=utc_now(),expires=utc_now()+timedelta(minutes=2))
+        db.session.add(lesson);db.session.flush()
+        db.session.add(models["LiveAttendance"](lesson_id=lesson.id,learner_id=uid,status="Present"))
+        db.session.add(models["ParentLink"](parent_id=self.ids["parent"],learner_id=uid))
+        db.session.commit()
+        url=f"/reports/{uid}/card?start={today.isoformat()}&end={today.isoformat()}"
+        self.login("learner")
+        r=self.c.get(url)
+        self.assertEqual(r.status_code,200)
+        self.assertIn(b"80.0%",r.data)
+        self.assertIn(b"38/60",r.data)
+        self.assertIn(b"63.3%",r.data)
+        self.assertIn(b"90/100",r.data)
+        self.assertNotIn(b"68/90",r.data)
+        self.assertNotIn(b"Tuition records",r.data)
+        self.assertIn(b"Live lessons",r.data)
+        self.assertIn(b"no-store",r.headers["Cache-Control"].encode())
+        self.login("teacher")
+        r=self.c.get(url)
+        self.assertIn(b"63.3%",r.data);self.assertNotIn(b"Private French group",r.data)
+        self.login("parent")
+        self.assertEqual(self.c.get(url).status_code,200)
+        self.login("otherparent")
+        self.assertEqual(self.c.get(url).status_code,403)
+        self.login("second")
+        self.assertEqual(self.c.get(url).status_code,403)
+        self.login("admin")
+        self.assertEqual(self.c.get(url).status_code,200)
+        self.assertEqual(self.c.get(f"/reports/{uid}/card?start=bad&end={today}").status_code,400)
+
 if __name__=="__main__": unittest.main()

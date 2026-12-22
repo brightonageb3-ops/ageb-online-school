@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Review live attendance | AGEB{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('live_attendance_register',rid=room.id) }}">← Live attendance</a></p>
+<h1>{{ lesson.topic }}</h1>
+<p>{{ room.name }} · Opened {{ lesson.opened_at|eat_stamp }} · {{ lesson.host.full_name }}</p>
+<p class="notice">Verify each learner against your actual meeting. A check-in is not proof of participation, and no check-in does not automatically mean absent.</p>
+<form method="post" class="tile">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div class="table-wrap"><table class="compact-table"><thead><tr><th>Learner</th><th>First AGEB check-in</th><th>Attendance decision</th></tr></thead><tbody>{% for row in rows %}
+<tr><td>{{ row.learner.full_name }}</td><td>{{ row.checked_in_at|eat_stamp if row.checked_in_at else 'No check-in recorded' }}</td><td><select aria-label="Attendance for {{ row.learner.full_name }}" name="status_{{ row.learner_id }}">{% for status in ('Pending','Present','Absent','Excused') %}<option {% if status==row.status %}selected{% endif %}>{{ status }}</option>{% endfor %}</select></td></tr>
+{% else %}<tr><td colspan="3">No learners were enrolled when the class opened.</td></tr>{% endfor %}</tbody></table></div>
+{% if rows %}<button class="button">Save attendance</button>{% endif %}
+</form>
+{% endblock %}
