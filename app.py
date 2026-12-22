@@ -292,10 +292,16 @@ from live_classrooms import install_live_classrooms
 install_live_classrooms(app, db, User, Classroom, roles_required)
 from academic_planning import install_academic_planning
 install_academic_planning(app, db, User, Classroom, roles_required)
+from school_hub import install_school_hub
+install_school_hub(app, db, User, Classroom, roles_required)
+from multiple_choice import install_multiple_choice
+install_multiple_choice(app, db, User, Classroom, roles_required)
+from lesson_reminders import install_lesson_reminders
+install_lesson_reminders(app, db, User, Classroom, roles_required, csrf)
 
 @app.get("/robots.txt")
 def robots():
-    return Response("User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /dashboard\nDisallow: /classrooms\nDisallow: /assessment/\nDisallow: /reports\nDisallow: /timetable\nSitemap: https://ageb-online-school.onrender.com/sitemap.xml\n", mimetype="text/plain")
+    return Response("User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /dashboard\nDisallow: /classrooms\nDisallow: /assessment/\nDisallow: /reports\nDisallow: /timetable\nDisallow: /school-id\nDisallow: /library\nDisallow: /quiz\nDisallow: /announcements\nDisallow: /parent-messages\nDisallow: /reminders\nDisallow: /jobs/\nSitemap: https://ageb-online-school.onrender.com/sitemap.xml\n", mimetype="text/plain")
 
 @app.get("/sitemap.xml")
 def sitemap():

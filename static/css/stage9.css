@@ -1,0 +1,18 @@
+.identity-card{max-width:460px;margin:24px auto;background:white;border:2px solid #103b72;border-radius:18px;overflow:hidden;text-align:center;box-shadow:0 12px 28px #0b315015;color:#15344f}
+.identity-header{display:flex;align-items:center;text-align:left;gap:15px;padding:18px;background:#103b72;color:#fff}
+.identity-header img{width:70px;height:70px;object-fit:contain;background:white;border-radius:50%}
+.identity-header small{display:block;font-weight:400;margin-top:5px}
+.identity-body{padding:24px;overflow-wrap:anywhere}.identity-body h2{margin:6px 0;font-size:1.55rem}
+.id-qr{width:166px;height:166px;display:block;margin:12px auto}.identity-footer{background:#e8f4eb;padding:12px;font-size:.85rem}
+.verify-logo{width:100px;display:block;margin:auto}
+.checkline{display:flex;align-items:flex-start;gap:10px;padding:9px 0;font-weight:400;line-height:1.5}
+.checkline input{width:auto;flex:0 0 auto;margin:4px 0 0;accent-color:#103b72}
+.quiz-question{margin:18px 0;padding:18px;border:1px solid #d4dee9;border-radius:12px;min-width:0;overflow-wrap:anywhere}
+.quiz-question legend{font-weight:700;color:#103b72;padding:0 5px;max-width:100%}
+.correct-choice{color:#117445}.quiz-result h2{font-size:2.2rem;color:#117445}
+.search-line{display:flex;gap:12px;align-items:flex-end;margin:18px 0}.search-line label{flex:1;margin:0}
+.announcement-list,.message-list{display:grid;gap:14px;margin:18px 0}.announcement-list .tile{overflow-wrap:anywhere}
+.message{background:#fff;border:1px solid #d5e1ec;border-radius:14px;padding:15px;max-width:85%;overflow-wrap:anywhere}
+.message.own{justify-self:end;background:#eaf3ff}.message small{color:#52677d}
+@media(max-width:550px){.search-line{flex-direction:column;align-items:stretch}.message{max-width:100%}}
+@media print{body:has(.identity-card) header,body:has(.identity-card) footer,body:has(.identity-card) .no-print,body:has(.identity-card) .alert{display:none!important}body:has(.identity-card) .identity-card{box-shadow:none;break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}}

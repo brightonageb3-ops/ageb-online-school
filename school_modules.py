@@ -254,6 +254,9 @@ def install(app, db, User, Classroom, roles_required):
         task=db.get_or_404(Assessment,aid)
         room=room_for(task.room_id)
         access(room)
+        if task.kind=="Multiple choice":
+            if request.method=="POST": abort(400,description="Use the multiple-choice examination form.")
+            return redirect(url_for("quiz",aid=aid))
         mine=Submission.query.filter_by(assessment_id=aid,learner_id=current_user.id).first()
         if request.method=="POST":
             if current_user.role!="learner": abort(403)
@@ -269,6 +272,7 @@ def install(app, db, User, Classroom, roles_required):
     def mark(sid):
         sub=db.get_or_404(Submission,sid)
         managed(room_for(sub.assessment.room_id))
+        if sub.assessment.kind=="Multiple choice": abort(400,description="Automatically marked exams cannot be changed here.")
         sub.mark=number("mark",0,sub.assessment.total)
         sub.feedback=field("feedback",4000,False)
         record(f"Marked submission {sid}")

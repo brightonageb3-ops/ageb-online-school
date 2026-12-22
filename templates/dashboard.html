@@ -4,6 +4,12 @@
 <section class="tile dashboard-next"><div class="heading-row"><h2>Upcoming lessons</h2><a href="{{ url_for('timetable') }}">Full timetable →</a></div>
 {% if upcoming %}<div class="next-list">{% for entry in upcoming %}<article><strong>{{ entry.day.strftime('%a, %d %b') }} · {{ entry.start_time.strftime('%H:%M') }} EAT</strong><h3>{{ entry.title }}</h3><p>{{ entry.room.name }}</p>{% if current_user.role!='parent' %}<a href="{{ url_for('classroom',rid=entry.room_id) }}">Open classroom →</a>{% endif %}</article>{% endfor %}</div>{% else %}<p class="muted">No upcoming lessons on your timetable.</p>{% endif %}</section>
 <div class="grid">
+<article class="tile"><h2>Announcements</h2><p>School and classroom notices.</p><a href="{{ url_for('announcements') }}">Open announcements →</a></article>
+<article class="tile"><h2>Digital identity card</h2><p>Print your school ID with a secure QR verification code.</p><a href="{{ url_for('my_school_card') }}">My identity card →</a></article>
+{% if current_user.role != 'parent' %}<article class="tile"><h2>School library</h2><p>Find private PDF learning resources.</p><a href="{{ url_for('school_library') }}">Open library →</a></article>{% endif %}
+{% if current_user.role in ['admin','teacher','parent'] %}<article class="tile"><h2>Parent communication</h2><p>School conversations for linked parents and staff.</p><a href="{{ url_for('parent_messages') }}">Open messages →</a></article>{% endif %}
+{% if current_user.role in ['learner','parent'] %}<article class="tile"><h2>Lesson reminders</h2><p>Choose whether to receive email reminders.</p><a href="{{ url_for('reminders') }}">Reminder preferences →</a></article>{% elif current_user.role=='admin' %}<article class="tile"><h2>Lesson reminders</h2><p>Check email reminder configuration and attempt counts.</p><a href="{{ url_for('reminder_admin') }}">Reminder status →</a></article>{% endif %}
+
 {% if current_user.role != 'parent' %}<article class="tile"><h2>Virtual classrooms</h2><p>Join live classes, open PDF notes and complete examinations.</p><a href="{{ url_for('classrooms') }}">Open classrooms →</a></article>{% endif %}
 <article class="tile"><h2>Timetable</h2><p>View weekly lessons and classroom schedules in Uganda time.</p><a href="{{ url_for('timetable') }}">Open timetable →</a></article>
 <article class="tile"><h2>{% if current_user.role == 'parent' %}My children's progress{% else %}Academic reports{% endif %}</h2><p>View released marks, attendance and printable report cards.</p><a href="{{ url_for('reports') }}">View reports →</a></article>

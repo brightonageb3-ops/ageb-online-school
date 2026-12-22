@@ -1,0 +1,3 @@
+{% extends "base.html" %}{% block title %}Identity verification | AGEB{% endblock %}{% block content %}
+<section class="form-card"><img class="verify-logo" src="{{ url_for('static',filename='images/ageb-logo.webp') }}" alt="AGEB official badge"><p class="eyebrow">School identity verification</p><h1>Valid identity card</h1><h2>{{ card.owner.full_name }}</h2><p>{{ card.owner.role|title }} · AGEB ONLINE SCHOOL</p><p>Issued {{ card.issued_at.strftime('%d %b %Y') }}</p><p>This confirms the account and card are currently active.</p><a class="button" href="{{ url_for('dashboard') }}">Dashboard</a></section>
+{% endblock %}
