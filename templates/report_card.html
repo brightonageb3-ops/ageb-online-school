@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Report card | AGEB{% endblock %}
+{% block content %}
+<p class="no-print"><a href="{{ url_for('report',uid=learner.id) }}">← Academic records</a></p>
+<div class="heading-row no-print"><div><h1>Report card</h1><p>Choose a reporting period and print or save the report as a PDF.</p></div><button class="button" id="print-card" type="button">Print / Save PDF</button></div>
+<form method="get" class="tile schedule-filter no-print"><label>Start date<input name="start" type="date" value="{{ start }}" required></label><label>End date<input name="end" type="date" value="{{ end }}" required></label><button class="button secondary">Generate report</button></form>
+<article class="report-paper">
+  <header class="report-letterhead"><img src="{{ url_for('static',filename='images/ageb-logo.webp') }}" alt="AGEB official logo"><div><h2>AGEB ONLINE SCHOOL</h2><p>Education Without Limits.</p><small>Kira-Kito, Wakiso District, Uganda</small></div></header>
+  <div class="report-caption"><h2>Learner progress report</h2><p>{{ start.strftime('%d %B %Y') }} – {{ end.strftime('%d %B %Y') }}</p></div>
+  <div class="report-meta"><div><span>Learner</span><strong>{{ learner.full_name }}</strong></div><div><span>Generated</span><strong>{{ generated.strftime('%d %B %Y') }}</strong></div></div>
+  {% if limited %}<p class="report-note">Teacher view: this report covers only the classrooms you manage and in which the learner is enrolled.</p>{% endif %}
+  <div class="report-metrics"><div><span>Overall released marks</span><strong>{% if score is not none %}{{ '%.1f'|format(score) }}%{% else %}—{% endif %}</strong></div><div><span>Marked submissions</span><strong>{{ marked }}</strong></div><div><span>Awaiting marking</span><strong>{{ pending }}</strong></div></div>
+  <h3>Subject results</h3><div class="table-wrap"><table class="report-table"><thead><tr><th>Subject / Classroom</th><th>Marked</th><th>Marks earned</th><th>Percentage</th><th>Pending</th></tr></thead><tbody>{% for item in subjects %}<tr><td><strong>{{ item.subject }}</strong><small>{{ item.name }}</small></td><td>{{ item.marked }}</td><td>{{ item.score }}/{{ item.maximum }}{% if not item.maximum %} (unmarked){% endif %}</td><td>{% if item.percent is not none %}{{ '%.1f'|format(item.percent) }}%{% else %}—{% endif %}</td><td>{{ item.pending }}</td></tr>{% else %}<tr><td colspan="5">No submitted assessments in the selected period.</td></tr>{% endfor %}</tbody></table></div>
+  <p class="report-note">Results use assessment due dates and released marks only. Percentage = total marks earned ÷ total possible marks for marked submissions. Unsubmitted and unmarked work is not treated as zero. No official grade bands are applied.</p>
+  <h3>Attendance summary</h3><div class="table-wrap"><table class="report-table"><thead><tr><th>Register</th><th>Present</th><th>Absent</th><th>Excused</th><th>Pending</th></tr></thead><tbody><tr><td>Daily attendance</td><td>{{ daily.get('Present',0) }}</td><td>{{ daily.get('Absent',0) }}</td><td>{{ daily.get('Excused',0) }}</td><td>—</td></tr><tr><td>Live lessons</td><td>{{ live.get('Present',0) }}</td><td>{{ live.get('Absent',0) }}</td><td>{{ live.get('Excused',0) }}</td><td>{{ live.get('Pending',0) }}</td></tr></tbody></table></div>
+  <p class="report-note">Daily and live-lesson registers are shown separately; they are not added together. A live-class join attempt requires teacher review and is never counted as confirmed attendance automatically. Counts of zero may indicate no recorded data.</p>
+  <div class="report-signoff"><p>Generated from the school's academic records.</p><p>School authorisation: __________________________</p></div>
+</article>
+<script src="{{ url_for('static',filename='js/report-card.js') }}" defer></script>
+{% endblock %}

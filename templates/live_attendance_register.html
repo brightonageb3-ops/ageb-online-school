@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Live attendance | AGEB{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('classroom',rid=room.id) }}">← {{ room.name }}</a></p>
+<div class="heading-row"><div><h1>Live lesson attendance</h1><p>Review attendance for the latest 100 lessons in {{ room.name }}. All times use Uganda time.</p></div></div>
+<p class="notice">A check-in records a learner selecting Join live class. It does not prove attendance in Google Meet. Confirm attendance from the lesson itself.</p>
+<div class="table-wrap"><table class="compact-table"><thead><tr><th>Lesson</th><th>Opened</th><th>Joining</th><th>Present</th><th>Absent</th><th>Excused</th><th>Pending</th><th></th></tr></thead>
+<tbody>{% for lesson in rows %}{% set c=counts.get(lesson.id,{}) %}<tr><td><strong>{{ lesson.topic }}</strong></td><td>{{ lesson.opened_at|eat_stamp }}</td><td>{{ 'Window open' if lesson.id==active_record_id else 'Closed' }}</td><td>{{ c.get('Present',0) }}</td><td>{{ c.get('Absent',0) }}</td><td>{{ c.get('Excused',0) }}</td><td>{{ c.get('Pending',0) }}</td><td><a class="button secondary" href="{{ url_for('live_attendance_review',rid=room.id,lid=lesson.id) }}">Review</a></td></tr>
+{% else %}<tr><td colspan="8">No live lessons recorded since this update. Open a new live class to start tracking.</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

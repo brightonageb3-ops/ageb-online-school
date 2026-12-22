@@ -10,7 +10,15 @@
   <div id="live-active" {% if not live_class %}hidden{% endif %}>
     <h3 id="live-topic">{{ live_class.topic if live_class else '' }}</h3>
     <p>Opened by <strong id="live-host">{{ live_class.host.full_name if live_class else '' }}</strong></p>
-    <p><a class="button live-join" id="live-join" href="{{ url_for('live_join', rid=room.id) }}" target="_blank" rel="noopener noreferrer">{% if manage %}Open Google Meet{% else %}Join live class{% endif %} ↗</a></p>
+    {% if manage %}
+    <p><a class="button live-join" id="live-join" href="{{ url_for('live_join', rid=room.id) }}" target="_blank" rel="noopener noreferrer">Open Google Meet ↗</a></p>
+    {% else %}
+    <form method="post" action="{{ url_for('live_join',rid=room.id) }}" target="_blank" rel="noopener noreferrer" class="live-join-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="button live-join" id="live-join" type="submit">Join live class ↗</button>
+    </form>
+    <p class="muted">Your first join attempt is logged. Your teacher confirms actual attendance.</p>
+    {% endif %}
     {% if manage %}
     <ol class="live-instructions">
       <li>Allow your camera and microphone in Meet; admit only your enrolled learners.</li>
@@ -52,6 +60,7 @@
     <p>No live class is open at the moment. The join button will appear when your teacher opens a lesson.</p>
     {% endif %}
   </div>
+  {% if manage %}<p><a class="button secondary" href="{{ url_for('live_attendance_register',rid=room.id) }}">Live lesson attendance →</a></p>{% endif %}
   {% if not manage %}<p class="muted live-refresh" id="live-refresh">Checks for an open lesson while this page is visible. <a href="{{ url_for('classroom', rid=room.id) }}">Refresh now</a>.</p><noscript><p>Refresh this page to check for a live lesson.</p></noscript>{% endif %}
 </section>
 {% if not manage %}<script src="{{ url_for('static', filename='js/live-class.js') }}" defer></script>{% endif %}

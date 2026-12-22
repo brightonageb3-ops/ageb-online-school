@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Edit lesson | AGEB{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('timetable',week=entry.day.isoformat(),room=entry.room_id) }}">← Timetable</a></p>
+<section class="form-card">
+<h1>Edit scheduled lesson</h1><p>{{ entry.room.name }} · Uganda time (EAT)</p>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Lesson title<input name="title" value="{{ entry.title }}" maxlength="150" required></label>
+<label>Date<input type="date" name="day" min="{{ today }}" value="{{ entry.day }}" required></label>
+<label>Start time<input type="time" name="start_time" value="{{ entry.start_time.strftime('%H:%M') }}" required></label>
+<label>End time<input type="time" name="end_time" value="{{ entry.end_time.strftime('%H:%M') }}" required></label>
+<button class="button">Save lesson</button>
+</form><p class="muted">This changes only this occurrence, not other weeks.</p>
+</section>{% endblock %}

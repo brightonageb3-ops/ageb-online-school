@@ -138,6 +138,8 @@ def install_learner_management(app, db, User, Classroom, roles_required):
                                ("Enrollment", "learner_id"), ("ProgrammeRequest", "learner_id"),
                                ("ResetRequired", "user_id"), ("Audit", "actor_id")):
                 models[key].query.filter_by(**{field: uid}).delete(synchronize_session=False)
+            if "LiveAttendance" in models:
+                models["LiveAttendance"].query.filter_by(learner_id=uid).delete(synchronize_session=False)
             ParentLink = models["ParentLink"]
             ParentLink.query.filter(or_(ParentLink.learner_id == uid, ParentLink.parent_id == uid)).delete(synchronize_session=False)
             Fee.query.filter_by(learner_id=uid).delete(synchronize_session=False)

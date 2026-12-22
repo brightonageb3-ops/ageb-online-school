@@ -161,7 +161,7 @@ def logout():
 @roles_required("admin", "teacher", "learner", "parent")
 def dashboard():
     summaries=app.extensions["ageb_dashboard_tuition"]() if current_user.role in ("learner","parent") else []
-    return render_template("dashboard.html",tuition_summaries=summaries)
+    return render_template("dashboard.html",tuition_summaries=summaries,upcoming=app.extensions["ageb_upcoming_lessons"]())
 
 
 @app.route("/classrooms", methods=["GET", "POST"])
@@ -290,10 +290,12 @@ from learner_management import install_learner_management
 install_learner_management(app,db,User,Classroom,roles_required)
 from live_classrooms import install_live_classrooms
 install_live_classrooms(app, db, User, Classroom, roles_required)
+from academic_planning import install_academic_planning
+install_academic_planning(app, db, User, Classroom, roles_required)
 
 @app.get("/robots.txt")
 def robots():
-    return Response("User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /dashboard\nDisallow: /classrooms\nDisallow: /assessment/\nDisallow: /reports\nSitemap: https://ageb-online-school.onrender.com/sitemap.xml\n", mimetype="text/plain")
+    return Response("User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /dashboard\nDisallow: /classrooms\nDisallow: /assessment/\nDisallow: /reports\nDisallow: /timetable\nSitemap: https://ageb-online-school.onrender.com/sitemap.xml\n", mimetype="text/plain")
 
 @app.get("/sitemap.xml")
 def sitemap():
