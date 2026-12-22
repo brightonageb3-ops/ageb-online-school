@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Virtual Classrooms | AGEB{% endblock %}
 {% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/live-class.css') }}">
 <section class="form-card wide">
   <div class="heading-row"><div><p class="eyebrow">AGEB LEARNING PLATFORM</p><h1>Virtual classrooms</h1><p>Browse classrooms by level and subject.</p></div></div>
   {% if current_user.role in ["admin", "teacher"] %}
@@ -20,7 +21,7 @@
   {% if classrooms %}
     <div class="grid">
     {% for room in classrooms %}
-      <article class="tile"><p class="eyebrow">{{ room.level }}</p><h2>{{ room.name }}</h2><p><strong>Subject:</strong> {{ room.subject }}</p>{% if room.description %}<p>{{ room.description }}</p>{% endif %}<small>Managed by {{ room.creator.full_name }}</small><p><a class="button" href="{{ url_for('classroom',rid=room.id) }}">Open classroom →</a></p></article>
+      <article class="tile"><p class="eyebrow">{{ room.level }}</p><h2>{{ room.name }}</h2>{% if room.id in live_rooms %}<p class="live-indicator is-open">Live class · Joining open</p>{% endif %}<p><strong>Subject:</strong> {{ room.subject }}</p>{% if room.description %}<p>{{ room.description }}</p>{% endif %}<small>Managed by {{ room.creator.full_name }}</small><p><a class="button" href="{{ url_for('classroom',rid=room.id) }}">Open classroom →</a></p></article>
     {% endfor %}
     </div>
   {% else %}<p>No classrooms are available to your account yet. Contact the school for enrolment.</p>{% endif %}

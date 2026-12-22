@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Edit tuition bill | AGEB{% endblock %}
+{% block content %}
+<section class="form-card">
+<p class="eyebrow">Administration</p><h1>Edit tuition bill</h1>
+<p><strong>{{ bill.learner.full_name }}</strong> · {{ bill.term }}</p>
+<p>Current tuition: UGX {{ "{:,}".format(bill.amount) }} · Confirmed received: UGX {{ "{:,}".format(bill.paid) }}</p>
+{% if unresolved %}<p class="muted">Resolve the pending payment reference or online checkout before changing this bill.</p><a class="button" href="{{ url_for('review_payments') }}">Review manual payments</a> <a href="{{ url_for('online_review') }}">Review online payments</a>
+{% else %}
+<form method="post">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Tuition billed (UGX)<input type="number" name="amount" min="0" max="100000000" value="{{ bill.amount }}" required></label>
+{% if history %}<p>Confirmed payment amounts are protected. Use the payment review page to correct accidental confirmations.</p>
+{% else %}<label>Recorded amount received (UGX)<input type="number" name="paid" min="0" max="100000000" value="{{ bill.paid }}" required></label><p class="muted">Only correct this amount if the previous school ledger entry was wrong. Check the actual bank or mobile money account.</p>{% endif %}
+<label>Reason for correction<input name="reason" minlength="3" maxlength="100" placeholder="e.g. Updated tuition agreement" required></label>
+<button class="button">Save tuition correction</button>
+</form>
+{% endif %}
+<p><a href="{{ url_for('admin_edit_learner',uid=bill.learner_id) }}">Back to learner details</a></p>
+</section>
+{% endblock %}

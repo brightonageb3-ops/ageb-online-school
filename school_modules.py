@@ -4,6 +4,7 @@ from io import BytesIO
 from flask import abort, flash, redirect, render_template, request, send_file, url_for
 from flask_login import current_user, logout_user
 from werkzeug.utils import secure_filename
+from learner_management import validate_fee_change
 
 def install(app, db, User, Classroom, roles_required):
     all_roles = ("admin", "teacher", "learner", "parent")
@@ -41,7 +42,7 @@ def install(app, db, User, Classroom, roles_required):
         notes = db.Column(db.Text, nullable=False)
         meeting_url = db.Column(db.String(500))
         filename = db.Column(db.String(150))
-        pdf = db.Column(db.LargeBinary)
+        pdf = db.deferred(db.Column(db.LargeBinary))
     class Assessment(db.Model):
         id = db.Column(db.Integer, primary_key=True)
         room_id = db.Column(db.Integer, db.ForeignKey("classroom.id"), nullable=False)
@@ -50,6 +51,10 @@ def install(app, db, User, Classroom, roles_required):
         questions = db.Column(db.Text, nullable=False)
         total = db.Column(db.Integer, nullable=False)
         due = db.Column(db.Date, nullable=False)
+    class AssessmentPDF(db.Model):
+        assessment_id = db.Column(db.Integer, db.ForeignKey("assessment.id"), primary_key=True)
+        filename = db.Column(db.String(150), nullable=False)
+        pdf = db.deferred(db.Column(db.LargeBinary, nullable=False))
     class Submission(db.Model):
         id = db.Column(db.Integer, primary_key=True)
         assessment_id = db.Column(db.Integer, db.ForeignKey("assessment.id"), nullable=False)
@@ -99,7 +104,7 @@ def install(app, db, User, Classroom, roles_required):
         abort(403)
     def room_for(rid): return db.get_or_404(Classroom, rid)
     def people(role): return User.query.filter_by(role=role, approved=True, active=True).order_by(User.full_name).all()
-    app.extensions["ageb_models"] = dict(Enrollment=Enrollment, Lesson=Lesson, Assessment=Assessment, Submission=Submission, Attendance=Attendance, ParentLink=ParentLink, Fee=Fee, ResetRequired=ResetRequired, Audit=Audit)
+    app.extensions["ageb_models"] = dict(Enrollment=Enrollment, Lesson=Lesson, Assessment=Assessment, AssessmentPDF=AssessmentPDF, Submission=Submission, Attendance=Attendance, ParentLink=ParentLink, Fee=Fee, ResetRequired=ResetRequired, Audit=Audit)
     @app.before_request
     def force_password_change():
         if current_user.is_authenticated and current_user.active and current_user.approved and request.endpoint not in ("password", "logout", "static"):
@@ -143,7 +148,7 @@ def install(app, db, User, Classroom, roles_required):
         roster = Enrollment.query.filter_by(room_id=rid).all() if owns(room) else []
         lessons = Lesson.query.filter_by(room_id=rid).order_by(Lesson.id.desc()).all()
         tasks = Assessment.query.filter_by(room_id=rid).order_by(Assessment.due).all()
-        return render_template("room.html", room=room, manage=owns(room), roster=roster, learners=people("learner") if owns(room) else [], teachers=people("teacher") if current_user.role=="admin" else [], lessons=lessons, tasks=tasks, today=local_day())
+        return render_template("room.html", room=room, manage=owns(room), roster=roster, learners=people("learner") if owns(room) else [], teachers=people("teacher") if current_user.role=="admin" else [], lessons=lessons, tasks=tasks, today=local_day(), live_class=app.extensions["ageb_live_active"](rid))
     @app.post("/classrooms/<int:rid>/enrol")
     @roles_required(*staff)
     def enrol(rid):
@@ -158,8 +163,10 @@ def install(app, db, User, Classroom, roles_required):
     @app.post("/classrooms/<int:rid>/assign-teacher")
     @roles_required("admin")
     def assign_teacher(rid):
-        room=room_for(rid)
+        room=Classroom.query.filter_by(id=rid).populate_existing().with_for_update().first_or_404()
         teacher=person(number("teacher_id"),"teacher")
+        if room.created_by_id != teacher.id:
+            app.extensions["ageb_live_close"](rid)
         room.created_by_id=teacher.id
         record(f"Assigned teacher {teacher.id} to classroom {rid}")
         db.session.commit()
@@ -176,6 +183,16 @@ def install(app, db, User, Classroom, roles_required):
             db.session.commit()
         flash("Classroom access removed. Historical records retained.", "success")
         return redirect(url_for("classroom",rid=rid))
+    def read_pdf():
+        upload = request.files.get("pdf")
+        if not upload or not upload.filename:
+            return None, None
+        data = upload.read(5*1024*1024+1)
+        safe = secure_filename(upload.filename)
+        if not safe.lower().endswith(".pdf") or not data.startswith(b"%PDF-") or len(data)>5*1024*1024:
+            abort(400, description="Upload a PDF up to 5 MB.")
+        return data, safe[:-4][:140] + ".pdf"
+
     @app.post("/classrooms/<int:rid>/lesson")
     @roles_required(*staff)
     def add_lesson(rid):
@@ -185,13 +202,11 @@ def install(app, db, User, Classroom, roles_required):
         if link:
             parsed = urlsplit(link)
             if parsed.scheme != "https" or not parsed.hostname or parsed.username: abort(400, description="Use a valid HTTPS lesson link.")
-        upload = request.files.get("pdf")
-        data, filename = None, None
-        if upload and upload.filename:
-            data = upload.read(5*1024*1024+1)
-            filename = secure_filename(upload.filename)[:145]
-            if not filename.lower().endswith(".pdf") or not data.startswith(b"%PDF-") or len(data)>5*1024*1024: abort(400, description="Upload a PDF up to 5 MB.")
-        db.session.add(Lesson(room_id=rid,title=field("title",150),notes=field("notes",24000),meeting_url=link,filename=filename,pdf=data))
+        data, filename = read_pdf()
+        notes = field("notes",24000,False)
+        if not notes and not data:
+            abort(400, description="Enter lesson notes or upload a PDF.")
+        db.session.add(Lesson(room_id=rid,title=field("title",150),notes=notes,meeting_url=link,filename=filename,pdf=data))
         record(f"Added lesson in classroom {rid}")
         db.session.commit()
         flash("Lesson published.", "success")
@@ -211,11 +226,28 @@ def install(app, db, User, Classroom, roles_required):
         if kind not in ("Assignment","Examination"): abort(400)
         due=day("due")
         if due<local_day(): abort(400,description="Deadline must be today or later.")
-        db.session.add(Assessment(room_id=rid,kind=kind,title=field("title",150),questions=field("questions",24000),total=number("total",1,1000),due=due))
+        data, filename = read_pdf()
+        questions = field("questions",24000,False)
+        if not questions and not data:
+            abort(400, description="Enter questions or upload a PDF examination or assignment.")
+        task = Assessment(room_id=rid,kind=kind,title=field("title",150),questions=questions,total=number("total",1,1000),due=due)
+        db.session.add(task)
+        if data:
+            db.session.flush()
+            db.session.add(AssessmentPDF(assessment_id=task.id,filename=filename,pdf=data))
         record(f"Published {kind.lower()} in classroom {rid}")
         db.session.commit()
         flash("Assessment published.", "success")
         return redirect(url_for("classroom",rid=rid))
+    @app.get("/assessment/<int:aid>/download")
+    @roles_required("admin","teacher","learner")
+    def assessment_download(aid):
+        task = db.get_or_404(Assessment, aid)
+        access(room_for(task.room_id))
+        attachment = db.get_or_404(AssessmentPDF, aid)
+        return send_file(BytesIO(attachment.pdf), mimetype="application/pdf", as_attachment=True,
+                         download_name=attachment.filename, max_age=0)
+
     @app.route("/assessment/<int:aid>",methods=["GET","POST"])
     @roles_required("admin","teacher","learner")
     def assessment(aid):
@@ -231,7 +263,7 @@ def install(app, db, User, Classroom, roles_required):
             flash("Answer submitted for marking.", "success")
             return redirect(url_for("assessment",aid=aid))
         submissions=Submission.query.filter_by(assessment_id=aid).all() if owns(room) else []
-        return render_template("assessment.html",task=task,room=room,mine=mine,submissions=submissions,manage=owns(room),today=local_day())
+        return render_template("assessment.html",task=task,room=room,mine=mine,submissions=submissions,manage=owns(room),today=local_day(),paper=db.session.get(AssessmentPDF,aid))
     @app.post("/submission/<int:sid>/mark")
     @roles_required(*staff)
     def mark(sid):
@@ -315,19 +347,19 @@ def install(app, db, User, Classroom, roles_required):
             paid=number("paid",0,amount)
             row=Fee.query.filter_by(learner_id=learner.id,term=term).with_for_update().first()
             if row:
-                PaymentClaim=app.extensions["ageb_models"].get("PaymentClaim")
-                if PaymentClaim and PaymentClaim.query.filter_by(fee_id=row.id).filter(PaymentClaim.status.in_(["Pending","Verified"])).first() and paid!=row.paid:
-                    abort(400,description="A reference has been submitted for this bill. Use the payment review workflow rather than editing the cumulative payment.")
-                OnlinePayment=app.extensions["ageb_models"].get("OnlinePayment")
-                if OnlinePayment and OnlinePayment.query.filter_by(fee_id=row.id).filter(OnlinePayment.status.in_(["Initiating","Pending","Needs review","Verified"])).first() and paid!=row.paid:
-                    abort(400,description="Use the online payment workflow rather than editing the received amount.")
-                row.amount=amount; row.paid=paid
-            else: db.session.add(Fee(learner_id=learner.id,term=term,amount=amount,paid=paid))
-            record(f"Updated fee record for learner {learner.id}")
+                validate_fee_change(app.extensions["ageb_models"],row,amount,paid)
+                if (amount,paid)!=(row.amount,row.paid):
+                    reason=field("reason",100)
+                    if len(reason)<3: abort(400,description="Provide a reason for changing an existing bill.")
+                    record(f"Fee {row.id}, learner {learner.id}: billed {row.amount}->{amount}; received {row.paid}->{paid}. Reason: {reason}")
+                    row.amount=amount; row.paid=paid
+            else:
+                db.session.add(Fee(learner_id=learner.id,term=term,amount=amount,paid=paid))
+                record(f"Created fee record for learner {learner.id}: billed {amount}; received {paid}")
             db.session.commit()
             flash("Fee record saved.", "success")
             return redirect(url_for("fees"))
-        return render_template("fees.html",learners=people("learner"),fees=Fee.query.order_by(Fee.term.desc()).all())
+        return render_template("fees.html",learners=people("learner"),fees=Fee.query.order_by(Fee.term.desc()).all(),admin_bill_actions=True,selected_learner=request.args.get("learner_id",type=int))
     @app.get("/admin/audit")
     @roles_required("admin")
     def audit():

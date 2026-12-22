@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Delete learner | AGEB{% endblock %}
+{% block content %}
+<section class="form-card">
+<p class="eyebrow">Administration</p><h1>Delete learner</h1>
+<p><strong>{{ learner.full_name }}</strong><br>{{ learner.email }}</p>
+{% if blocker %}<p class="muted">{{ blocker }}</p>
+{% if learner.active %}<form method="post" action="{{ url_for('disable_user',user_id=learner.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="small-button danger-button">Disable account</button></form>{% endif %}
+{% else %}
+<p>Permanent deletion removes the account, unpaid bills, enrolments, course requests, assessment submissions, attendance and parent links. It cannot be undone on this website. A minimal administrative audit entry remains. Previously exported copies or backups are not deleted.</p>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Type DELETE to confirm<input name="confirm" required autocomplete="off"></label><button class="button danger-button" type="submit">Permanently delete learner</button></form>
+{% endif %}
+<p><a href="{{ url_for('admin_users') }}">Cancel / back to accounts</a></p>
+</section>
+{% endblock %}
