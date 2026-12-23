@@ -97,7 +97,7 @@ def roles_required(*roles):
 
 @app.context_processor
 def inject_school_details():
-    return {"school_name": "AGEB ONLINE SCHOOL", "school_motto": "Education Without Limits."}
+    return {"school_name": "AGEB ONLINE SCHOOL", "school_motto": "Education Without Limits.", "school_contact_email": contact_email()}
 
 @app.route("/")
 def home():
@@ -129,6 +129,7 @@ def register():
             db.session.flush()
             if course:
                 db.session.add(app.extensions["ageb_models"]["ProgrammeRequest"](learner_id=user.id,course=course,stage=stage))
+            app.extensions["ageb_email_registration"](user, request.form.get("admission_email")=="yes")
             db.session.commit()
             flash("Registration received. An AGEB administrator must approve your account before you can sign in.", "success")
             return redirect(url_for("login"))
@@ -226,6 +227,7 @@ def admin_create_user():
             models = app.extensions["ageb_models"]
             db.session.add(models["ResetRequired"](user_id=user.id))
             db.session.add(models["Audit"](actor_id=current_user.id, action=f"Created {role} account {user.id}"))
+            app.extensions["ageb_email_admin_created"](user, request.form.get("admission_email")=="yes")
             db.session.commit()
             flash(f"Account created for {full_name}. The account is active.", "success")
             return redirect(url_for("admin_users"))
@@ -235,8 +237,11 @@ def admin_create_user():
 @roles_required("admin")
 def approve_user(user_id):
     user = db.get_or_404(User, user_id)
+    first_approval = not user.approved
     user.approved = True
     user.active = True
+    if first_approval:
+        app.extensions["ageb_email_admitted"](user)
     db.session.add(app.extensions["ageb_models"]["Audit"](actor_id=current_user.id,action=f"Approved or enabled account {user.id}"))
     db.session.commit()
     flash(f"{user.full_name}'s account has been approved.", "success")
@@ -296,14 +301,16 @@ from school_hub import install_school_hub
 install_school_hub(app, db, User, Classroom, roles_required)
 from multiple_choice import install_multiple_choice
 install_multiple_choice(app, db, User, Classroom, roles_required)
-from lesson_reminders import install_lesson_reminders
+from lesson_reminders import install_lesson_reminders, contact_email
 install_lesson_reminders(app, db, User, Classroom, roles_required, csrf)
 from school_operations import install_school_operations
 install_school_operations(app, db, User, Classroom, roles_required)
+from school_email import install_school_email
+install_school_email(app, db, User, roles_required)
 
 @app.get("/robots.txt")
 def robots():
-    return Response("User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /dashboard\nDisallow: /classrooms\nDisallow: /assessment/\nDisallow: /reports\nDisallow: /timetable\nDisallow: /school-id\nDisallow: /library\nDisallow: /quiz\nDisallow: /announcements\nDisallow: /parent-messages\nDisallow: /reminders\nDisallow: /jobs/\nDisallow: /certificates\nDisallow: /teachers/\nSitemap: https://ageb-online-school.onrender.com/sitemap.xml\n", mimetype="text/plain")
+    return Response("User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /dashboard\nDisallow: /classrooms\nDisallow: /assessment/\nDisallow: /reports\nDisallow: /timetable\nDisallow: /school-id\nDisallow: /library\nDisallow: /quiz\nDisallow: /announcements\nDisallow: /parent-messages\nDisallow: /reminders\nDisallow: /jobs/\nDisallow: /account/email\nDisallow: /forgot-password\nDisallow: /reset-password\nDisallow: /certificates\nDisallow: /teachers/\nSitemap: https://ageb-online-school.onrender.com/sitemap.xml\n", mimetype="text/plain")
 
 @app.get("/sitemap.xml")
 def sitemap():

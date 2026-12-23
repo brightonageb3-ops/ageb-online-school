@@ -6,5 +6,5 @@
   <label>Email address<input type="email" name="email" required autocomplete="username"></label>
   <label>Password<input type="password" name="password" required autocomplete="current-password"></label>
   <button class="button" type="submit">Sign in</button>
-</form><p class="muted">New learner? <a href="{{ url_for('register') }}">Register here</a>.</p><p>Forgot your password? <a href="https://wa.me/256769793990">Contact AGEB administration</a> to verify your identity and request a reset.</p></section>
+</form><p class="muted">New learner? <a href="{{ url_for('register') }}">Register here</a>.</p><p>Forgot your password? <a href="{{ url_for('forgot_password') }}">Recover your password by email</a>. If you have not verified your recovery email, <a href="https://wa.me/256769793990">contact AGEB administration</a>.</p></section>
 {% endblock %}

@@ -4,6 +4,8 @@
 <section class="tile dashboard-next"><div class="heading-row"><h2>Upcoming lessons</h2><a href="{{ url_for('timetable') }}">Full timetable →</a></div>
 {% if upcoming %}<div class="next-list">{% for entry in upcoming %}<article><strong>{{ entry.day.strftime('%a, %d %b') }} · {{ entry.start_time.strftime('%H:%M') }} EAT</strong><h3>{{ entry.title }}</h3><p>{{ entry.room.name }}</p>{% if current_user.role!='parent' %}<a href="{{ url_for('classroom',rid=entry.room_id) }}">Open classroom →</a>{% endif %}</article>{% endfor %}</div>{% else %}<p class="muted">No upcoming lessons on your timetable.</p>{% endif %}</section>
 <div class="grid">
+<article class="tile"><h2>Email and account security</h2><p>Verify your recovery email and manage optional school notices.</p><a href="{{ url_for('school_email_preferences') }}">Email preferences →</a></article>
+{% if current_user.role=='admin' %}<article class="tile"><h2>School email automation</h2><p>Manage tuition, admissions, attendance and password recovery emails.</p><a href="{{ url_for('school_email_admin') }}">Email administration →</a></article>{% endif %}
 <article class="tile"><h2>School certificates</h2><p>Generate eligible completion certificates and verify issued records.</p><a href="{{ url_for('certificates') }}">Certificates →</a></article>
 {% if current_user.role=='admin' %}
 <article class="tile"><h2>Teacher management</h2><p>Manage staff profiles, classroom assignments and teaching activity.</p><a href="{{ url_for('teachers') }}">Manage teachers →</a></article>

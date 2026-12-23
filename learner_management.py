@@ -65,6 +65,10 @@ def install_learner_management(app, db, User, Classroom, roles_required):
                 changed.append("name")
             if user.email != email:
                 changed.append("email")
+                if "SchoolEmailPreference" in models:
+                    models["SchoolEmailPreference"].query.filter_by(user_id=uid).delete(synchronize_session=False)
+                    models["SchoolEmailCode"].query.filter_by(user_id=uid).delete(synchronize_session=False)
+                    models["SchoolEmailJob"].query.filter_by(user_id=uid,state="Queued").update({"state":"Skipped"},synchronize_session=False)
             if changed:
                 user.full_name, user.email = name, email
                 log(f"Edited learner {uid}: {', '.join(changed)}")
@@ -152,6 +156,11 @@ def install_learner_management(app, db, User, Classroom, roles_required):
             ParentLink = models["ParentLink"]
             ParentLink.query.filter(or_(ParentLink.learner_id == uid, ParentLink.parent_id == uid)).delete(synchronize_session=False)
             Fee.query.filter_by(learner_id=uid).delete(synchronize_session=False)
+            if "SchoolEmailJob" in models:
+                Job = models["SchoolEmailJob"]
+                Job.query.filter(or_(Job.user_id==uid,Job.learner_id==uid)).delete(synchronize_session=False)
+                for key in ("SchoolEmailPreference","SchoolEmailCode"):
+                    models[key].query.filter_by(user_id=uid).delete(synchronize_session=False)
             db.session.delete(user)
             log(f"Permanently deleted non-financial learner record {uid} and dependent records")
             save()

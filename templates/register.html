@@ -9,6 +9,7 @@
   <label>Current skill level (for adult, language and computer courses)<select name="stage"><option>Not specified</option><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></label>
   <label>Password<input type="password" name="password" required minlength="10" autocomplete="new-password"><small>Use at least 10 characters.</small></label>
   <label>Confirm password<input type="password" name="confirm_password" required minlength="10" autocomplete="new-password"></label>
-  <button class="button" type="submit">Submit registration</button>
+  <label class="checkline"><input type="checkbox" name="admission_email" value="yes"> Email me registration and admission updates at this address (I am authorised to use it).</label>
+<button class="button" type="submit">Submit registration</button>
 </form></section>
 {% endblock %}

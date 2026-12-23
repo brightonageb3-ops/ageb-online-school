@@ -288,9 +288,12 @@ def install(app, db, User, Classroom, roles_required):
         when=day("day"); status=field("status",20)
         if when>local_day() or status not in ("Present","Absent","Excused"): abort(400)
         row=db.session.get(Attendance,(rid,uid,when))
+        changed = row is None or row.status != status
         if row: row.status=status
         else: db.session.add(Attendance(room_id=rid,learner_id=uid,day=when,status=status))
         record(f"Recorded attendance for learner {uid} in room {rid}")
+        if changed:
+            app.extensions["ageb_attendance_notice"](uid)
         db.session.commit()
         flash("Attendance saved.", "success")
         return redirect(url_for("classroom",rid=rid))

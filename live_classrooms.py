@@ -252,6 +252,8 @@ def install_live_classrooms(app, db, User, Classroom, roles_required):
                     row.status=state
                     audit(f"Live lesson {lid}, learner {row.learner_id}: {old} -> {state}")
                     updated+=1
+                    if state!="Pending":
+                        app.extensions["ageb_attendance_notice"](row.learner_id)
             db.session.commit()
             flash(f"Saved attendance; {updated} learner record(s) changed.","success")
             return redirect(url_for("live_attendance_review",rid=rid,lid=lid))

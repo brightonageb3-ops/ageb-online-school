@@ -12,6 +12,9 @@ from sqlalchemy.exc import IntegrityError
 from academic_planning import EAT
 
 SITE="https://ageb-online-school.onrender.com"
+def contact_email():
+    email=os.environ.get("AGEB_CONTACT_EMAIL","").strip()
+    return email if re.fullmatch(r"[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}",email) else ""
 def scheduler_token():
     # Trim accidental outer whitespace; require an opaque URL-safe token.
     raw=os.environ.get("AGEB_REMINDER_TOKEN","").strip()
@@ -30,6 +33,9 @@ class NoRedirect(HTTPRedirectHandler):
 def send_email(email,subject,body,timeout=2.5):
     data={"sender":{"name":"AGEB ONLINE SCHOOL","email":os.environ["BREVO_SENDER_EMAIL"].strip()},
           "to":[{"email":email}],"subject":subject,"textContent":body}
+    reply=contact_email()
+    if reply:
+        data["replyTo"]={"email":reply,"name":"AGEB ONLINE SCHOOL"}
     req=Request("https://api.brevo.com/v3/smtp/email",data=json.dumps(data).encode("utf-8"),
                 headers={"api-key":os.environ["BREVO_API_KEY"].strip(),"Content-Type":"application/json","Accept":"application/json"},method="POST")
     with build_opener(NoRedirect()).open(req,timeout=timeout) as response:
@@ -120,6 +126,14 @@ def install_lesson_reminders(app,db,User,Classroom,roles_required,csrf):
         if not configured(): return jsonify(error="Email reminders are not configured."),503
         if request.headers.get("X-AGEB-Reminder-Check")=="1":
             return jsonify(authenticated=True,configured=True,attempted=0)
+        try:
+            additional=app.extensions["ageb_school_email_run"](limit=4)
+        except Exception:
+            db.session.rollback()
+            # Keep the already-tested lesson scheduler operating. No sensitive details.
+            app.logger.warning("School email queue processing failed.")
+            additional={"accepted":0,"failed":0,"attempted":0,"skipped":0,"error":True}
+        lesson_limit=8-additional["attempted"]
         now=datetime.now(EAT);end=now+timedelta(hours=1)
         schedules=Schedule.query.filter(Schedule.cancelled.is_(False),Schedule.day>=now.date(),Schedule.day<=end.date()).order_by(Schedule.day,Schedule.start_time,Schedule.id).all()
         accepted=failed=reserved=0
@@ -134,7 +148,7 @@ def install_lesson_reminders(app,db,User,Classroom,roles_required,csrf):
                     db.or_(db.and_(User.role=="learner",User.id.in_(learners)),db.and_(User.role=="parent",User.id.in_(parents))))
                 .order_by(User.id).all())
             for (uid,) in candidates:
-                if reserved>=8: break
+                if reserved>=lesson_limit: break
                 key=(schedule.id,uid)
                 if db.session.get(ReminderDelivery,key): continue
                 user=db.session.get(User,uid);pref=db.session.get(ReminderPreference,uid)
@@ -152,5 +166,5 @@ def install_lesson_reminders(app,db,User,Classroom,roles_required,csrf):
                     status="Failed";failed+=1
                 delivery=db.session.get(ReminderDelivery,key)
                 if delivery: delivery.status=status;db.session.commit()
-            if reserved>=8: break
-        return jsonify(accepted=accepted,failed=failed,attempted=reserved)
+            if reserved>=lesson_limit: break
+        return jsonify(accepted=accepted,failed=failed,attempted=reserved,school_email=additional)
