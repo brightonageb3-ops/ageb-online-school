@@ -4,6 +4,7 @@ from flask import abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 from sqlalchemy.exc import IntegrityError
 from course_catalog import CHOICES, COURSES, DEPARTMENTS, MONTHLY_TUITION
+from class_routing import CLASS_GROUPS, valid_class
 from tuition_progress import payment_percent, summarize
 
 METHODS={"mtn":"MTN Mobile Money","airtel":"Airtel Money","bank":"Bank transfer"}
@@ -51,11 +52,15 @@ def install_expanded(app,db,User,roles_required):
         if request.method=="POST":
             code=request.form.get("course","")
             stage=request.form.get("stage","Not specified")
-            if code not in COURSES or stage not in ("Not specified","Beginner","Intermediate","Advanced"): abort(400)
+            grade=request.form.get("academic_class","")
+            if code not in COURSES or (code in CLASS_GROUPS and not valid_class(code,grade)) or (code not in CLASS_GROUPS and stage not in ("Not specified","Beginner","Intermediate","Advanced")): abort(400,description="Choose a valid programme and exact school class.")
+            if code in CLASS_GROUPS:stage=grade
             row=ProgrammeRequest.query.filter_by(learner_id=current_user.id,course=code).first()
             if not row: db.session.add(ProgrammeRequest(learner_id=current_user.id,course=code,stage=stage))
             elif row.status=="Declined": row.status="Requested";row.stage=stage
-            else: flash("This programme is already on your request list.","info");return redirect(url_for("my_courses"))
+            else: flash("This programme is already on your request list. Use My class to request a class change.","info");return redirect(url_for("my_courses"))
+            if code in CLASS_GROUPS:
+                app.extensions["ageb_class_routing"]["requested"](current_user.id,grade)
             db.session.commit()
             flash("Programme request saved. The school will arrange enrolment and tuition.","success")
             return redirect(url_for("my_courses"))

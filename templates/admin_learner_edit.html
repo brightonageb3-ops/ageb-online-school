@@ -3,7 +3,7 @@
 {% block content %}
 <div class="heading-row"><div><p class="eyebrow">Administration</p><h1>Edit learner</h1></div><a class="button secondary" href="{{ url_for('admin_users') }}">Back to accounts</a></div>
 <section class="form-card">
-<h2>Account details</h2>
+<h2>Account details</h2><p><a href="{{ url_for('confirm_academic_class',uid=learner.id) }}">Confirm or edit learner class →</a></p>
 <p>Correct the learner's name and sign-in email. Verify the new address with the learner or their guardian before saving.</p>
 <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <label>Full name<input name="full_name" value="{{ learner.full_name }}" maxlength="120" required></label>

@@ -3,6 +3,7 @@ import secrets
 import hashlib
 import hmac
 from course_catalog import COURSES
+from class_routing import CLASS_GROUPS, CLASS_NAMES, LEVEL_COURSE, NON_SCHOOL, valid_class
 from flask import Response
 from functools import wraps
 from getpass import getpass
@@ -112,10 +113,11 @@ def register():
         confirm = request.form.get("confirm_password", "")
         course = request.form.get("course", "")
         stage = request.form.get("stage", "Not specified")
+        grade = request.form.get("academic_class", "")
         if not full_name or len(full_name)>120 or not email or "@" not in email or len(email)>255 or not password or len(password)>200:
             flash("Please complete all required fields.", "danger")
-        elif course and (course not in COURSES or stage not in ("Not specified","Beginner","Intermediate","Advanced")):
-            flash("Choose a valid programme and level.", "danger")
+        elif course not in COURSES or (course in CLASS_GROUPS and not valid_class(course, grade)) or (course not in CLASS_GROUPS and stage not in ("Not specified","Beginner","Intermediate","Advanced")):
+            flash("Choose a valid programme and, for school education, its exact class.", "danger")
         elif len(password) < 10:
             flash("Use a password with at least 10 characters.", "danger")
         elif password != confirm:
@@ -127,8 +129,14 @@ def register():
             user.set_password(password)
             db.session.add(user)
             db.session.flush()
-            if course:
-                db.session.add(app.extensions["ageb_models"]["ProgrammeRequest"](learner_id=user.id,course=course,stage=stage))
+            if course in CLASS_GROUPS:
+                app.extensions["ageb_class_routing"]["requested"](user.id,grade)
+                stage=grade
+            else:
+                app.extensions["ageb_class_routing"]["confirmed"](user.id,NON_SCHOOL)
+            db.session.add(app.extensions["ageb_models"]["ProgrammeRequest"](learner_id=user.id,course=course,stage=stage))
+            if request.form.get("lesson_email")=="yes":
+                db.session.add(app.extensions["ageb_models"]["ReminderPreference"](user_id=user.id,email=user.email,enabled=True))
             app.extensions["ageb_email_registration"](user, request.form.get("admission_email")=="yes")
             db.session.commit()
             flash("Registration received. An AGEB administrator must approve your account before you can sign in.", "success")
@@ -175,13 +183,16 @@ def classrooms():
         level = request.form.get("level", "").strip()
         subject = request.form.get("subject", "").strip()
         description = request.form.get("description", "").strip()
+        grade=request.form.get("academic_class","")
         allowed_levels = {"Primary", "O'Level", "A'Level", "Languages", "Adult education", "Computer short courses"}
-        if not name or len(name)>100 or level not in allowed_levels or not subject or len(subject)>100 or len(description)>500:
-            flash("Enter a classroom name, choose a valid level and provide a subject.", "danger")
+        if not name or len(name)>100 or level not in allowed_levels or not subject or len(subject)>100 or len(description)>500 or (level in LEVEL_COURSE and not valid_class(LEVEL_COURSE[level],grade)):
+            flash("Enter a classroom name, choose a valid level, its exact class for school education, and provide a subject.", "danger")
         else:
             room = Classroom(name=name, level=level, subject=subject,
                              description=description, created_by_id=current_user.id)
             db.session.add(room)
+            db.session.flush()
+            if level in LEVEL_COURSE: app.extensions["ageb_class_routing"]["tag_room"](room,grade)
             db.session.commit()
             flash("Virtual classroom created successfully.", "success")
             return redirect(url_for("classrooms"))
@@ -212,11 +223,14 @@ def admin_create_user():
         full_name = request.form.get("full_name", "").strip()
         email = request.form.get("email", "").strip().lower()
         role = request.form.get("role", "")
+        grade = request.form.get("academic_class", "")
         password = request.form.get("password", "")
         if not full_name or len(full_name)>120 or not email or "@" not in email or len(email)>255 or not password or len(password)>200 or role not in allowed_roles:
             flash("Complete all fields and choose a valid role.", "danger")
         elif len(password) < 10:
             flash("Use a password with at least 10 characters.", "danger")
+        elif role=="learner" and grade not in CLASS_NAMES and grade!=NON_SCHOOL:
+            flash("Select the learner's exact class or non-school programme.","danger")
         elif User.query.filter_by(email=email).first():
             flash("That email address is already registered.", "danger")
         else:
@@ -225,6 +239,7 @@ def admin_create_user():
             db.session.add(user)
             db.session.flush()
             models = app.extensions["ageb_models"]
+            if role=="learner":app.extensions["ageb_class_routing"]["confirmed"](user.id,grade)
             db.session.add(models["ResetRequired"](user_id=user.id))
             db.session.add(models["Audit"](actor_id=current_user.id, action=f"Created {role} account {user.id}"))
             app.extensions["ageb_email_admin_created"](user, request.form.get("admission_email")=="yes")
@@ -241,6 +256,7 @@ def approve_user(user_id):
     user.approved = True
     user.active = True
     if first_approval:
+        if user.role=="learner":app.extensions["ageb_class_routing"]["confirm_registration"](user.id)
         app.extensions["ageb_email_admitted"](user)
     db.session.add(app.extensions["ageb_models"]["Audit"](actor_id=current_user.id,action=f"Approved or enabled account {user.id}"))
     db.session.commit()
@@ -311,6 +327,8 @@ from payroll import install_payroll
 install_payroll(app, db, User, roles_required)
 from report_grades import install_report_grades
 install_report_grades(app, db, roles_required)
+from class_routing import install_class_routing
+install_class_routing(app, db, User, Classroom, roles_required)
 
 @app.get("/admin/recovery-guide")
 @roles_required("admin")

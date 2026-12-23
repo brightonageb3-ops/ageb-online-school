@@ -4,6 +4,7 @@ from collections import defaultdict, Counter
 
 from flask import abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user
+from class_routing import LEVEL_COURSE
 
 EAT = timezone(timedelta(hours=3))
 
@@ -60,17 +61,7 @@ def install_academic_planning(app, db, User, Classroom, roles_required):
             current_user.role == "teacher" and room.created_by_id == current_user.id)
 
     def allowed_rooms():
-        role = current_user.role
-        q = Classroom.query
-        if role == "teacher":
-            q = q.filter_by(created_by_id=current_user.id)
-        elif role == "learner":
-            q = q.join(Enrollment).filter(Enrollment.learner_id == current_user.id)
-        elif role == "parent":
-            q = (q.join(Enrollment).join(User, Enrollment.learner_id == User.id)
-                 .join(ParentLink, ParentLink.learner_id == User.id)
-                 .filter(ParentLink.parent_id == current_user.id, User.active.is_(True), User.approved.is_(True)))
-        return q.distinct().order_by(Classroom.name).all()
+        return app.extensions["ageb_class_routing"]["allowed_schedule_rooms"]().distinct().order_by(Classroom.name).all()
 
     def owned_room(rid):
         room = db.get_or_404(Classroom, rid)
@@ -143,6 +134,8 @@ def install_academic_planning(app, db, User, Classroom, roles_required):
         rid = request.form.get("room_id", type=int)
         if rid is None: abort(400, description="Choose a classroom.")
         room = owned_room(rid)
+        if room.level in LEVEL_COURSE and not app.extensions["ageb_class_routing"]["room_grade"](rid):
+            abort(400,description="Open this classroom and save its exact timetable class (P1–P7 or S1–S6) before publishing a new lesson.")
         title, day, start, end = schedule_input()
         repeat = request.form.get("weeks", type=int)
         if repeat not in range(1,13):

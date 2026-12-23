@@ -5,7 +5,8 @@
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <label>Full name<input name="full_name" required maxlength="120"></label>
 <label>Email address<input type="email" name="email" required></label>
-<label>Account role<select name="role" required><option value="learner">Learner</option><option value="teacher">Teacher</option><option value="parent">Parent</option><option value="admin">Administrator</option></select></label>
+<label>Account role<select name="role" data-class-source="role" required><option value="learner">Learner</option><option value="teacher">Teacher</option><option value="parent">Parent</option><option value="admin">Administrator</option></select></label>
+<label>Exact class (learner accounts only)<select name="academic_class" data-class-target>{% set selected_academic_class=request.form.get("academic_class","") %}{% include "academic_class_choices.html" %}<option value="non-school">Non-school programme (language / adult / computer)</option></select><small>Required if creating a learner account. Leave blank for staff and parents.</small></label>
 <label>Temporary password<input type="password" name="password" required minlength="10"><small>Give this privately to the account holder and they must change it when they first sign in.</small></label>
 <label class="checkline"><input type="checkbox" name="admission_email" value="yes"> For a learner only: send an account approval email if the learner or guardian has authorised this address.</label><button class="button" type="submit">Create account</button>
 </form></section>

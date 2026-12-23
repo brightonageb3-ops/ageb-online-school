@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% block title %}School class | AGEB{% endblock %}{% block content %}
+<p><a href="{{ url_for('admin_users') if manage else url_for('dashboard') }}">← {{ 'Manage accounts' if manage else 'Dashboard' }}</a></p>
+<section class="form-card"><h1>{{ 'Confirm learner class' if manage else 'My school class' }}</h1>
+{% if manage %}<p>{{ learner.full_name }}</p>{% endif %}
+<p>Confirmed class: <strong>{{ class_names.get(assignment.confirmed, 'Non-school programme' if assignment.confirmed=='non-school' else 'Not confirmed') if assignment else 'Not confirmed' }}</strong></p>
+{% if assignment and assignment.requested %}<p>Requested class: <strong>{{ class_names.get(assignment.requested,assignment.requested) }}</strong> · Awaiting review</p>{% endif %}
+<p>{{ 'Confirm the correct class with the learner or guardian. This changes which tagged lessons and reminders the learner receives; it does not remove existing private classroom enrolments or marks.' if manage else 'Request your exact school class. An administrator must confirm your class before it changes your timetable. Language, adult and computer courses continue to use classroom enrolment.' }}</p>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Exact class<select name="academic_class" required>{% set selected_academic_class=assignment.requested or assignment.confirmed if assignment else '' %}{% include 'academic_class_choices.html' %}{% if manage %}<option value="non-school" {% if selected_academic_class=='non-school' %}selected{% endif %}>Non-school programme (language / adult / computer)</option>{% endif %}</select></label>
+{% if manage %}<label class="checkline"><input type="checkbox" name="confirm" value="yes" required> I have checked this learner's class.</label>{% endif %}<button class="button">{{ 'Confirm class' if manage else 'Request class' }}</button></form>
+</section>{% endblock %}

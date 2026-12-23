@@ -1,0 +1,2 @@
+<option value="">Select an exact school class</option>
+{% for group,choices in class_groups.items() %}<optgroup data-class-group="{{ group }}" label="{{ {'primary':'Primary','olevel':"O'Level",'alevel':"A'Level"}[group] }}">{% for code,label in choices %}<option value="{{ code }}" {% if code==selected_academic_class %}selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup>{% endfor %}

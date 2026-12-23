@@ -41,9 +41,9 @@ def send_email(email,subject,body,timeout=2.5):
     with build_opener(NoRedirect()).open(req,timeout=timeout) as response:
         if not 200<=response.status<300: raise RuntimeError("Email was not accepted.")
 
-def send_reminder(email,start):
+def send_reminder(email,start,end):
     send_email(email,"AGEB: upcoming lesson reminder",
-        f"A lesson on your AGEB timetable starts on {start:%d %b %Y at %H:%M} East Africa Time. Sign in to view your timetable: {SITE}/timetable\nManage reminders: {SITE}/reminders")
+        f"A lesson on your AGEB timetable is scheduled for {start:%d %b %Y, %H:%M}–{end:%H:%M} East Africa Time. Sign in to check the current timetable and any changes: {SITE}/timetable\nManage reminders: {SITE}/reminders")
 
 def install_lesson_reminders(app,db,User,Classroom,roles_required,csrf):
     models=app.extensions["ageb_models"]
@@ -134,14 +134,13 @@ def install_lesson_reminders(app,db,User,Classroom,roles_required,csrf):
             app.logger.warning("School email queue processing failed.")
             additional={"accepted":0,"failed":0,"attempted":0,"skipped":0,"error":True}
         lesson_limit=8-additional["attempted"]
-        now=datetime.now(EAT);end=now+timedelta(hours=1)
+        now=datetime.now(EAT);end=now+timedelta(hours=2)
         schedules=Schedule.query.filter(Schedule.cancelled.is_(False),Schedule.day>=now.date(),Schedule.day<=end.date()).order_by(Schedule.day,Schedule.start_time,Schedule.id).all()
         accepted=failed=reserved=0
         for schedule in schedules:
             start=datetime.combine(schedule.day,schedule.start_time,tzinfo=EAT)
             if not now<=start<=end: continue
-            learners=db.session.query(User.id).join(Enrollment,Enrollment.learner_id==User.id).filter(
-                Enrollment.room_id==schedule.room_id,User.role=="learner",User.active.is_(True),User.approved.is_(True))
+            learners=app.extensions["ageb_class_routing"]["eligible_learners"](schedule.room_id)
             parents=db.session.query(ParentLink.parent_id).filter(ParentLink.learner_id.in_(learners))
             candidates=(db.session.query(User.id).join(ReminderPreference,ReminderPreference.user_id==User.id)
                 .filter(User.active.is_(True),User.approved.is_(True),ReminderPreference.enabled.is_(True),ReminderPreference.email==User.email,
@@ -153,6 +152,10 @@ def install_lesson_reminders(app,db,User,Classroom,roles_required,csrf):
                 if db.session.get(ReminderDelivery,key): continue
                 user=db.session.get(User,uid);pref=db.session.get(ReminderPreference,uid)
                 if not user or not user.active or not user.approved or not pref or not pref.enabled or pref.email!=user.email: continue
+                # Recheck class or manual enrolment immediately before reserving.
+                eligible=app.extensions["ageb_class_routing"]["eligible_learners"](schedule.room_id)
+                if user.role=="learner" and not eligible.filter(User.id==uid).first():continue
+                if user.role=="parent" and not ParentLink.query.filter(ParentLink.parent_id==uid,ParentLink.learner_id.in_(eligible)).first():continue
                 email=user.email
                 db.session.add(ReminderDelivery(schedule_id=schedule.id,user_id=uid,status="Reserved"))
                 try: db.session.commit()
@@ -160,7 +163,7 @@ def install_lesson_reminders(app,db,User,Classroom,roles_required,csrf):
                     db.session.rollback();continue
                 reserved+=1
                 try:
-                    send_reminder(email,start);status="Accepted";accepted+=1
+                    send_reminder(email,start,datetime.combine(schedule.day,schedule.end_time,tzinfo=EAT));status="Accepted";accepted+=1
                 except Exception:
                     # No secret or email addresses in logs; do not retry ambiguous sends.
                     status="Failed";failed+=1

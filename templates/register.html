@@ -5,11 +5,13 @@
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <label>Full name<input name="full_name" required maxlength="120" autocomplete="name"></label>
   <label>Email address<input type="email" name="email" required autocomplete="email"></label>
-  <label>Programme of interest<select name="course" required><option value="">Select a programme</option>{% for code,name in course_choices %}<option value="{{ code }}" {% if code==selected_course %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+  <label>Programme of interest<select name="course" data-class-source="course" required><option value="">Select a programme</option>{% for code,name in course_choices %}<option value="{{ code }}" {% if code==selected_course %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+  <label>Exact school class (required for Primary, O’Level and A’Level)<select name="academic_class" data-class-target>{% set selected_academic_class=request.form.get("academic_class","") %}{% include "academic_class_choices.html" %}</select><small>Select Primary 1–7, Senior 1–4 or Senior 5–6 to match your programme. Leave blank for other courses.</small></label>
   <label>Current skill level (for adult, language and computer courses)<select name="stage"><option>Not specified</option><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></label>
   <label>Password<input type="password" name="password" required minlength="10" autocomplete="new-password"><small>Use at least 10 characters.</small></label>
   <label>Confirm password<input type="password" name="confirm_password" required minlength="10" autocomplete="new-password"></label>
   <label class="checkline"><input type="checkbox" name="admission_email" value="yes"> Email me registration and admission updates at this address (I am authorised to use it).</label>
+<label class="checkline"><input type="checkbox" name="lesson_email" value="yes" {% if request.form.get("lesson_email")=="yes" %}checked{% endif %}> Send email reminders before my scheduled lessons (I am authorised to use this address). I can turn reminders off later.</label>
 <button class="button" type="submit">Submit registration</button>
 </form></section>
 {% endblock %}

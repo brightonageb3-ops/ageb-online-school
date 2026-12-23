@@ -161,6 +161,8 @@ def install_learner_management(app, db, User, Classroom, roles_required):
                 Job.query.filter(or_(Job.user_id==uid,Job.learner_id==uid)).delete(synchronize_session=False)
                 for key in ("SchoolEmailPreference","SchoolEmailCode"):
                     models[key].query.filter_by(user_id=uid).delete(synchronize_session=False)
+            if "LearnerClass" in models:
+                models["LearnerClass"].query.filter_by(user_id=uid).delete(synchronize_session=False)
             db.session.delete(user)
             log(f"Permanently deleted non-financial learner record {uid} and dependent records")
             save()

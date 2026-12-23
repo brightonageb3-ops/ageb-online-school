@@ -10,7 +10,8 @@
     <form method="post">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <label>Classroom name<input name="name" maxlength="100" placeholder="e.g. Primary 4 - Mathematics" required></label>
-      <label>Education level<select name="level" required><option value="">Choose level</option><option>Primary</option><option>O'Level</option><option>A'Level</option><option>Languages</option><option>Adult education</option><option>Computer short courses</option></select></label>
+      <label>Education level<select name="level" data-class-source="level" required><option value="">Choose level</option><option>Primary</option><option>O'Level</option><option>A'Level</option><option>Languages</option><option>Adult education</option><option>Computer short courses</option></select></label>
+      <label>Exact school class (required for Primary, O’Level or A’Level)<select name="academic_class" data-class-target>{% set selected_academic_class=request.form.get("academic_class","") %}{% include "academic_class_choices.html" %}</select><small>Approved learners in this class will see published lesson times automatically. Choose the correct year level; do not use personal learner information in lesson titles. Private classroom access is separately managed.</small></label>
       <label>Subject<input name="subject" maxlength="100" placeholder="e.g. Mathematics" required></label>
       <label>Description (optional)<input name="description" maxlength="500" placeholder="Brief classroom description"></label>
       <button class="button" type="submit">Create classroom</button>
@@ -21,9 +22,9 @@
   {% if classrooms %}
     <div class="grid">
     {% for room in classrooms %}
-      <article class="tile"><p class="eyebrow">{{ room.level }}</p><h2>{{ room.name }}</h2>{% if room.id in live_rooms %}<p class="live-indicator is-open">Live class · Joining open</p>{% endif %}<p><strong>Subject:</strong> {{ room.subject }}</p>{% if room.description %}<p>{{ room.description }}</p>{% endif %}<small>Managed by {{ room.creator.full_name }}</small><p><a class="button" href="{{ url_for('classroom',rid=room.id) }}">Open classroom →</a></p></article>
+      <article class="tile"><p class="eyebrow">{{ room.level }}{% if room_grade(room.id) %} · {{ class_names[room_grade(room.id)] }}{% endif %}</p><h2>{{ room.name }}</h2>{% if room.id in live_rooms %}<p class="live-indicator is-open">Live class · Joining open</p>{% endif %}<p><strong>Subject:</strong> {{ room.subject }}</p>{% if room.description %}<p>{{ room.description }}</p>{% endif %}<small>Managed by {{ room.creator.full_name }}</small><p><a class="button" href="{{ url_for('classroom',rid=room.id) }}">Open classroom →</a></p></article>
     {% endfor %}
     </div>
-  {% else %}<p>No classrooms are available to your account yet. Contact the school for enrolment.</p>{% endif %}
+  {% else %}<p>No private classrooms are available to your account yet. Your approved class lessons may still be listed on the <a href="{{ url_for('timetable') }}">timetable</a>. Contact the school for classroom access.</p>{% endif %}
 </section>
 {% endblock %}
