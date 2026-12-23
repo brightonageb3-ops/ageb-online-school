@@ -15,14 +15,15 @@ jobs:
   send:
     if: vars.AGEB_REMINDERS_ENABLED == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 3
     steps:
       - name: Send lesson reminders
+        shell: bash
         env:
           REMINDER_TOKEN: ${{ secrets.AGEB_REMINDER_TOKEN }}
         run: |
-          test -n "$REMINDER_TOKEN"
-          curl --fail --silent --show-error --max-time 65 \
-            --request POST \
-            --header "Authorization: Bearer $REMINDER_TOKEN" \
-            https://ageb-online-school.onrender.com/jobs/lesson-reminders
+          if [[ ! "$REMINDER_TOKEN" =~ ^[A-Za-z0-9_-]{43}$ ]]; then
+            echo "Invalid reminder token format"
+            exit 1
+          fi
+          curl --fail --silent --show-error --max-time 90 -X POST -H "Authorization: Bearer $REMINDER_TOKEN" "https://ageb-online-school.onrender.com/jobs/lesson-reminders"
