@@ -234,6 +234,11 @@ def install_academic_planning(app, db, User, Classroom, roles_required):
         daily_counts=Counter(r.status for r in daily.all())
         live_counts=Counter(row.status for row,lesson in live.all())
         score=round(total_score*100/total_possible,1) if total_possible else None
+        from report_grades import grade_for
+        bands=app.extensions["ageb_report_grades"]()
+        for item in subjects.values():
+            item["grade"]=grade_for(item["percent"],bands)
         return render_template("report_card.html",learner=learner,start=start,end=end,generated=today,
+                               grade_bands=bands,overall_grade=grade_for(score,bands),
                                subjects=list(subjects.values()),score=score,marked=marked,pending=pending,
                                daily=daily_counts,live=live_counts,limited=role=="teacher")

@@ -3,35 +3,48 @@
 {% if current_user.role in ['learner','parent'] %}<section class="tuition-overview"><div class="heading-row"><div><h2>Tuition payment progress</h2><p class="muted">All recorded billing periods · confirmed payments only</p></div><a class="button" href="{{ url_for('tuition_payments') }}">Choose payment method →</a></div>{% with summaries=tuition_summaries %}{% include 'tuition_summary.html' %}{% endwith %}</section>{% endif %}
 <section class="tile dashboard-next"><div class="heading-row"><h2>Upcoming lessons</h2><a href="{{ url_for('timetable') }}">Full timetable →</a></div>
 {% if upcoming %}<div class="next-list">{% for entry in upcoming %}<article><strong>{{ entry.day.strftime('%a, %d %b') }} · {{ entry.start_time.strftime('%H:%M') }} EAT</strong><h3>{{ entry.title }}</h3><p>{{ entry.room.name }}</p>{% if current_user.role!='parent' %}<a href="{{ url_for('classroom',rid=entry.room_id) }}">Open classroom →</a>{% endif %}</article>{% endfor %}</div>{% else %}<p class="muted">No upcoming lessons on your timetable.</p>{% endif %}</section>
+<div class="portal-sections">
+<section class="portal-section" aria-labelledby="learning-tools">
+<h2 id="learning-tools">Learning &amp; academics</h2>
 <div class="grid">
-<article class="tile"><h2>Email and account security</h2><p>Verify your recovery email and manage optional school notices.</p><a href="{{ url_for('school_email_preferences') }}">Email preferences →</a></article>
-{% if current_user.role=='admin' %}<article class="tile"><h2>School email automation</h2><p>Manage tuition, admissions, attendance and password recovery emails.</p><a href="{{ url_for('school_email_admin') }}">Email administration →</a></article>{% endif %}
-<article class="tile"><h2>School certificates</h2><p>Generate eligible completion certificates and verify issued records.</p><a href="{{ url_for('certificates') }}">Certificates →</a></article>
+{% if current_user.role != 'parent' %}<article class="tile"><h3>Virtual classrooms</h3><p>Join live classes, open PDF notes and complete examinations.</p><a href="{{ url_for('classrooms') }}">Open classrooms →</a></article>{% endif %}
+<article class="tile"><h3>Timetable</h3><p>View weekly lessons and classroom schedules in Uganda time.</p><a href="{{ url_for('timetable') }}">Open timetable →</a></article>
+<article class="tile"><h3>{% if current_user.role == 'parent' %}My children's progress{% else %}Academic reports{% endif %}</h3><p>View released marks, attendance and printable report cards.</p><a href="{{ url_for('reports') }}">View reports →</a></article>
+{% if current_user.role=='admin' %}<article class="tile"><h3>Report card grades</h3><p>Approve an internal school grading scale for calculated report grades.</p><a href="{{ url_for('report_grades') }}">Manage grading scale →</a></article>{% endif %}
+{% if current_user.role != 'parent' %}<article class="tile"><h3>School library</h3><p>Find private PDF learning resources.</p><a href="{{ url_for('school_library') }}">Open library →</a></article>{% endif %}
+<article class="tile"><h3>School certificates</h3><p>Generate eligible completion certificates and verify issued records.</p><a href="{{ url_for('certificates') }}">Certificates →</a></article>
+{% if current_user.role == 'learner' %}<article class="tile"><h3>Programme applications</h3><p>Request school, language, adult or computer programmes.</p><a href="{{ url_for('my_courses') }}">My courses →</a></article>{% endif %}
+</div></section>
+{% if current_user.role in ['admin','teacher','learner','parent'] %}
+<section class="portal-section" aria-labelledby="finance-tools"><h2 id="finance-tools">{{ 'Finance & staff' if current_user.role in ['admin','teacher'] else 'Tuition & payments' }}</h2><div class="grid">
 {% if current_user.role=='admin' %}
-<article class="tile"><h2>Teacher management</h2><p>Manage staff profiles, classroom assignments and teaching activity.</p><a href="{{ url_for('teachers') }}">Manage teachers →</a></article>
-<article class="tile"><h2>Income and expenditure</h2><p>Private school cashbook and tuition summaries.</p><a href="{{ url_for('cashbook') }}">Open cashbook →</a></article>
+<article class="tile"><h3>Teacher management</h3><p>Manage staff profiles, classroom assignments and teaching activity.</p><a href="{{ url_for('teachers') }}">Manage teachers →</a></article>
+<article class="tile"><h3>Teacher payroll</h3><p>Monthly salary bills, recorded payments, corrections and payslips.</p><a href="{{ url_for('payroll') }}">Open payroll →</a></article>
+<article class="tile"><h3>Income and expenditure</h3><p>Private school cashbook and tuition summaries.</p><a href="{{ url_for('cashbook') }}">Open cashbook →</a></article>
+<article class="tile"><h3>Tuition records</h3><p>Record termly and monthly tuition, payments received and balances.</p><a href="{{ url_for('fees') }}">Manage fees →</a></article>
+<article class="tile"><h3>Payment methods</h3><p>Configure verified mobile money and bank receiving instructions.</p><a href="{{ url_for('payment_methods') }}">Configure payment options →</a></article>
+<article class="tile"><h3>Payment review</h3><p>Confirm payment references against actual receipts.</p><a href="{{ url_for('review_payments') }}">Review manual claims →</a><p><a href="{{ url_for('online_review') }}">Online payment records →</a></p></article>
 {% elif current_user.role=='teacher' %}
-<article class="tile"><h2>My teaching activity</h2><p>View your profile and classroom activity report.</p><a href="{{ url_for('teacher_profile',uid=current_user.id) }}">Teaching activity →</a></article>
-{% endif %}
-
-<article class="tile"><h2>Announcements</h2><p>School and classroom notices.</p><a href="{{ url_for('announcements') }}">Open announcements →</a></article>
-<article class="tile"><h2>Digital identity card</h2><p>Print your school ID with a secure QR verification code.</p><a href="{{ url_for('my_school_card') }}">My identity card →</a></article>
-{% if current_user.role != 'parent' %}<article class="tile"><h2>School library</h2><p>Find private PDF learning resources.</p><a href="{{ url_for('school_library') }}">Open library →</a></article>{% endif %}
-{% if current_user.role in ['admin','teacher','parent'] %}<article class="tile"><h2>Parent communication</h2><p>School conversations for linked parents and staff.</p><a href="{{ url_for('parent_messages') }}">Open messages →</a></article>{% endif %}
-{% if current_user.role in ['learner','parent'] %}<article class="tile"><h2>Lesson reminders</h2><p>Choose whether to receive email reminders.</p><a href="{{ url_for('reminders') }}">Reminder preferences →</a></article>{% elif current_user.role=='admin' %}<article class="tile"><h2>Lesson reminders</h2><p>Check email reminder configuration and attempt counts.</p><a href="{{ url_for('reminder_admin') }}">Reminder status →</a></article>{% endif %}
-
-{% if current_user.role != 'parent' %}<article class="tile"><h2>Virtual classrooms</h2><p>Join live classes, open PDF notes and complete examinations.</p><a href="{{ url_for('classrooms') }}">Open classrooms →</a></article>{% endif %}
-<article class="tile"><h2>Timetable</h2><p>View weekly lessons and classroom schedules in Uganda time.</p><a href="{{ url_for('timetable') }}">Open timetable →</a></article>
-<article class="tile"><h2>{% if current_user.role == 'parent' %}My children's progress{% else %}Academic reports{% endif %}</h2><p>View released marks, attendance and printable report cards.</p><a href="{{ url_for('reports') }}">View reports →</a></article>
-{% if current_user.role == 'learner' %}<article class="tile"><h2>Programme applications</h2><p>Request school, language, adult or computer programmes.</p><a href="{{ url_for('my_courses') }}">My courses →</a></article>{% endif %}
-{% if current_user.role in ['learner','parent'] %}<article class="tile"><h2>Tuition and payments</h2><p>Choose manual or automatic payment, check payment percentages and download verified receipts.</p><a href="{{ url_for('tuition_payments') }}">View tuition and payments →</a></article>{% endif %}
-{% if current_user.role == 'admin' %}
-<article class="tile"><h2>Programme applications</h2><p>Review requests for school, language, adult and computer courses.</p><a href="{{ url_for('programme_requests') }}">Review applications →</a></article>
-<article class="tile"><h2>Payment methods</h2><p>Configure verified receiving instructions for MTN MoMo, Airtel Money and bank transfer.</p><a href="{{ url_for('payment_methods') }}">Configure payment options →</a></article>
-<article class="tile"><h2>Payment review</h2><p>Confirm payment references against actual receipts in your account.</p><a href="{{ url_for('review_payments') }}">Review manual claims →</a><p><a href="{{ url_for('online_review') }}">Online payment records →</a></p></article>
-<article class="tile"><h2>Account administration</h2><p>Approve registrations, create and manage accounts.</p><a href="{{ url_for('admin_users') }}">Manage users →</a></article>
-<article class="tile"><h2>Parent access</h2><p>Link verified parent accounts to their learners.</p><a href="{{ url_for('parents') }}">Manage parent links →</a></article>
-<article class="tile"><h2>Tuition records</h2><p>Record termly and monthly tuition, payments received and balances.</p><a href="{{ url_for('fees') }}">Manage fees →</a></article>
-<article class="tile"><h2>Activity log</h2><p>Review recent academic and administrative actions.</p><a href="{{ url_for('audit') }}">View activity →</a></article>
-{% endif %}<article class="tile"><h2>My account</h2><p>{{ current_user.email }}</p><p>Role: {{ current_user.role|title }}</p><a href="https://wa.me/256769793990">Contact school →</a></article></div>
+<article class="tile"><h3>My teaching activity</h3><p>View your profile and classroom activity report.</p><a href="{{ url_for('teacher_profile',uid=current_user.id) }}">Teaching activity →</a></article>
+<article class="tile"><h3>My payslips</h3><p>View your own monthly compensation and confirmed payments.</p><a href="{{ url_for('payroll') }}">My payslips →</a></article>
+{% else %}
+<article class="tile"><h3>Tuition and payments</h3><p>Choose manual or automatic payment, check payment percentages and download verified receipts.</p><a href="{{ url_for('tuition_payments') }}">View tuition and payments →</a></article>
+{% endif %}</div></section>{% endif %}
+<section class="portal-section" aria-labelledby="communication-tools"><h2 id="communication-tools">Communication</h2><div class="grid">
+<article class="tile"><h3>Announcements</h3><p>School and classroom notices.</p><a href="{{ url_for('announcements') }}">Open announcements →</a></article>
+{% if current_user.role in ['admin','teacher','parent'] %}<article class="tile"><h3>Parent communication</h3><p>School conversations for linked parents and staff.</p><a href="{{ url_for('parent_messages') }}">Open messages →</a></article>{% endif %}
+{% if current_user.role in ['learner','parent'] %}<article class="tile"><h3>Lesson reminders</h3><p>Choose whether to receive email reminders.</p><a href="{{ url_for('reminders') }}">Reminder preferences →</a></article>{% elif current_user.role=='admin' %}<article class="tile"><h3>Lesson reminders</h3><p>Check email reminder configuration and attempt counts.</p><a href="{{ url_for('reminder_admin') }}">Reminder status →</a></article><article class="tile"><h3>School email automation</h3><p>Manage tuition, admissions, attendance and recovery emails.</p><a href="{{ url_for('school_email_admin') }}">Email administration →</a></article>{% endif %}
+</div></section>
+{% if current_user.role == 'admin' %}<section class="portal-section" aria-labelledby="admin-tools"><h2 id="admin-tools">School administration</h2><div class="grid">
+<article class="tile"><h3>Programme applications</h3><p>Review requests for school, language, adult and computer courses.</p><a href="{{ url_for('programme_requests') }}">Review applications →</a></article>
+<article class="tile"><h3>Account administration</h3><p>Approve registrations, create and manage accounts.</p><a href="{{ url_for('admin_users') }}">Manage users →</a></article>
+<article class="tile"><h3>Parent access</h3><p>Link verified parent accounts to their learners.</p><a href="{{ url_for('parents') }}">Manage parent links →</a></article>
+<article class="tile"><h3>Activity log</h3><p>Review recent academic and administrative actions.</p><a href="{{ url_for('audit') }}">View activity →</a></article>
+<article class="tile"><h3>Database recovery guide</h3><p>Review Neon recovery history and safe recovery steps.</p><a href="{{ url_for('recovery_guide') }}">Recovery guidance →</a></article>
+</div></section>{% endif %}
+<section class="portal-section" aria-labelledby="account-tools"><h2 id="account-tools">My account</h2><div class="grid">
+<article class="tile"><h3>Email and account security</h3><p>Verify your recovery email and manage optional school notices.</p><a href="{{ url_for('school_email_preferences') }}">Email preferences →</a></article>
+<article class="tile"><h3>Digital identity card</h3><p>Print your school ID with a secure QR verification code.</p><a href="{{ url_for('my_school_card') }}">My identity card →</a></article>
+<article class="tile"><h3>My account</h3><p>{{ current_user.email }}</p><p>Role: {{ current_user.role|title }}</p><a href="https://wa.me/256769793990">Contact school →</a></article>
+</div></section></div>
 {% endblock %}
