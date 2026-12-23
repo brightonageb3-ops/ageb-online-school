@@ -3,25 +3,41 @@ from datetime import datetime, timedelta, timezone
 import hmac
 import json
 import os
-from urllib.request import Request, urlopen
-from flask import abort, flash, redirect, render_template, request, url_for, jsonify
+import re
+from urllib.error import HTTPError
+from urllib.request import Request, build_opener, HTTPRedirectHandler
+from flask import abort, flash, redirect, render_template, request, url_for, jsonify, session
 from flask_login import current_user
 from sqlalchemy.exc import IntegrityError
 from academic_planning import EAT
 
 SITE="https://ageb-online-school.onrender.com"
-def configured():
-    return bool(os.environ.get("BREVO_API_KEY") and "@" in os.environ.get("BREVO_SENDER_EMAIL","") and len(os.environ.get("AGEB_REMINDER_TOKEN",""))>=32)
+def scheduler_token():
+    # Trim accidental outer whitespace; require an opaque URL-safe token.
+    raw=os.environ.get("AGEB_REMINDER_TOKEN","").strip()
+    return raw if re.fullmatch(r"[A-Za-z0-9_-]{32,128}",raw) else ""
 
-def send_reminder(email, start):
-    data={"sender":{"name":"AGEB ONLINE SCHOOL","email":os.environ["BREVO_SENDER_EMAIL"]},
-          "to":[{"email":email}],
-          "subject":"AGEB: upcoming lesson reminder",
-          "textContent":f"A lesson on your AGEB timetable starts on {start:%d %b %Y at %H:%M} East Africa Time. Sign in to view your timetable: {SITE}/timetable\nManage reminders: {SITE}/reminders"}
+def configured():
+    return bool(os.environ.get("BREVO_API_KEY","").strip() and "@" in os.environ.get("BREVO_SENDER_EMAIL","").strip() and scheduler_token())
+
+def token_matches(candidate):
+    token=scheduler_token()
+    return bool(token and hmac.compare_digest(candidate.encode("utf-8"),token.encode("utf-8")))
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self,*args,**kwargs): return None
+
+def send_email(email,subject,body,timeout=2.5):
+    data={"sender":{"name":"AGEB ONLINE SCHOOL","email":os.environ["BREVO_SENDER_EMAIL"].strip()},
+          "to":[{"email":email}],"subject":subject,"textContent":body}
     req=Request("https://api.brevo.com/v3/smtp/email",data=json.dumps(data).encode("utf-8"),
-                headers={"api-key":os.environ["BREVO_API_KEY"],"Content-Type":"application/json","Accept":"application/json"},method="POST")
-    with urlopen(req,timeout=2.5) as response:
+                headers={"api-key":os.environ["BREVO_API_KEY"].strip(),"Content-Type":"application/json","Accept":"application/json"},method="POST")
+    with build_opener(NoRedirect()).open(req,timeout=timeout) as response:
         if not 200<=response.status<300: raise RuntimeError("Email was not accepted.")
+
+def send_reminder(email,start):
+    send_email(email,"AGEB: upcoming lesson reminder",
+        f"A lesson on your AGEB timetable starts on {start:%d %b %Y at %H:%M} East Africa Time. Sign in to view your timetable: {SITE}/timetable\nManage reminders: {SITE}/reminders")
 
 def install_lesson_reminders(app,db,User,Classroom,roles_required,csrf):
     models=app.extensions["ageb_models"]
@@ -57,14 +73,53 @@ def install_lesson_reminders(app,db,User,Classroom,roles_required,csrf):
     @roles_required("admin")
     def reminder_admin():
         counts=dict(db.session.query(ReminderDelivery.status,db.func.count()).group_by(ReminderDelivery.status).all())
-        return render_template("reminder_admin.html",configured=configured(),counts=counts,subscribers=ReminderPreference.query.filter_by(enabled=True).count())
+        return render_template("reminder_admin.html",configured=configured(),counts=counts,subscribers=ReminderPreference.query.filter_by(enabled=True).count(),
+            token_valid=bool(scheduler_token()),token_length=len(os.environ.get("AGEB_REMINDER_TOKEN","")),normalised_length=len(scheduler_token()))
+
+    @app.post("/admin/reminders/check-token")
+    @roles_required("admin")
+    def reminder_check_token():
+        candidate=request.form.get("token","")
+        if len(candidate)>128 or not token_matches(candidate):
+            flash("The entered token does not match the active Render configuration.","danger")
+        else:
+            flash("Token matches the active Render configuration.","success")
+        return redirect(url_for("reminder_admin"))
+
+    @app.post("/admin/reminders/test-email")
+    @roles_required("admin")
+    def reminder_test_email():
+        if not configured():
+            flash("Email configuration is incomplete.","warning")
+            return redirect(url_for("reminder_admin"))
+        if request.form.get("confirm")!="yes": abort(400,description="Confirm that you want to send a test email to your own account.")
+        now=datetime.now(timezone.utc).timestamp()
+        if now-float(session.get("last_reminder_test",0))<60:
+            flash("Please wait a minute before testing again.","warning")
+            return redirect(url_for("reminder_admin"))
+        session["last_reminder_test"]=now
+        try:
+            send_email(current_user.email,"AGEB: email connection test","This is a test from AGEB ONLINE SCHOOL. If you received it, the school's email provider delivered the message.",timeout=7)
+        except HTTPError as exc:
+            flash(f"Email provider rejected the test (HTTP {exc.code}). Review your Brevo sender, permissions and API security.","danger")
+        except Exception:
+            flash("Email test could not be confirmed. Check Brevo transactional logs before retrying.","warning")
+        else:
+            flash("Brevo accepted the test email. Check your inbox or spam folder to confirm delivery.","success")
+        return redirect(url_for("reminder_admin"))
 
     @app.post("/jobs/lesson-reminders")
     @csrf.exempt
     def reminder_job():
-        token=os.environ.get("AGEB_REMINDER_TOKEN","")
-        if len(token)<32 or not hmac.compare_digest(request.headers.get("Authorization","").encode("utf-8"),("Bearer "+token).encode("utf-8")): abort(403)
+        # Use a dedicated header to avoid interference with the standard
+        # Authorization header. Keep the previous bearer transport compatible.
+        custom=request.headers.get("X-AGEB-Reminder-Token")
+        auth=request.headers.get("Authorization","")
+        presented=custom if custom is not None else (auth[7:] if auth.startswith("Bearer ") else "")
+        if not token_matches(presented): return jsonify(error="Scheduler authentication failed."),403
         if not configured(): return jsonify(error="Email reminders are not configured."),503
+        if request.headers.get("X-AGEB-Reminder-Check")=="1":
+            return jsonify(authenticated=True,configured=True,attempted=0)
         now=datetime.now(EAT);end=now+timedelta(hours=1)
         schedules=Schedule.query.filter(Schedule.cancelled.is_(False),Schedule.day>=now.date(),Schedule.day<=end.date()).order_by(Schedule.day,Schedule.start_time,Schedule.id).all()
         accepted=failed=reserved=0
