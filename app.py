@@ -3,6 +3,7 @@ import secrets
 import hashlib
 import hmac
 from course_catalog import COURSES
+from seasonal_theme import holiday_greeting
 from class_routing import CLASS_GROUPS, CLASS_NAMES, LEVEL_COURSE, NON_SCHOOL, valid_class
 from flask import Response
 from functools import wraps
@@ -102,7 +103,11 @@ def inject_school_details():
 
 @app.route("/")
 def home():
-    return render_template("home.html")
+    response = Response(render_template("home.html", holiday=holiday_greeting()), mimetype="text/html")
+    # Render the seasonal window on every request. Do not retain a holiday
+    # greeting in cached pages after its expiry.
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 @app.route("/register", methods=["GET", "POST"])
 def register():

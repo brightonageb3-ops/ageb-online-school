@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}AGEB ONLINE SCHOOL | Education Without Limits{% endblock %}
 {% block content %}
+{% if holiday %}{% include "holiday_greeting.html" %}{% endif %}
 <section class="public-hero">
   <div class="hero-copy">
     <a class="admissions-link" href="#contact">2027 admissions are open <span aria-hidden="true">↗</span></a>
@@ -12,34 +13,34 @@
   <figure class="hero-visual"><img src="{{ url_for('static',filename='images/online-learning.png') }}" width="1536" height="1024" fetchpriority="high" alt="Illustration of Ugandan learners studying online"><figcaption>Illustrative image · online learning</figcaption></figure>
 </section>
 <div class="feature-strip">
-  <div><strong>Live online classes</strong><span>Video, audio and screen sharing</span></div>
-  <div><strong>Class-based timetables</strong><span>Know when your lessons start</span></div>
-  <div><strong>Learning resources</strong><span>PDF notes, exams and reports</span></div>
+  <a href="{{ url_for('classrooms') if current_user.is_authenticated and current_user.role != 'parent' else url_for('home')+'#how-learning' }}"><span class="feature-symbol" aria-hidden="true"><span class="symbol-video"></span></span><div><strong>Live online classes</strong><span>Video, audio and screen sharing</span></div><span class="feature-arrow" aria-hidden="true">↗</span></a>
+  <a href="{{ url_for('timetable') if current_user.is_authenticated else url_for('home')+'#how-learning' }}"><span class="feature-symbol" aria-hidden="true"><span class="symbol-calendar"></span></span><div><strong>Class-based timetables</strong><span>Know when your lessons start</span></div><span class="feature-arrow" aria-hidden="true">↗</span></a>
+  <a href="{{ url_for('school_library') if current_user.is_authenticated and current_user.role != 'parent' else url_for('home')+'#how-learning' }}"><span class="feature-symbol" aria-hidden="true"><span class="symbol-book"></span></span><div><strong>Learning resources</strong><span>PDF notes, exams and reports</span></div><span class="feature-arrow" aria-hidden="true">↗</span></a>
 </div>
 
 <section class="home-section" id="programmes">
   <div class="home-heading"><div><h2>Find your school programme</h2><p>All subjects at Primary, O’Level and A’Level.</p></div></div>
   <div class="academic-cards">
-    <article class="academic-card primary-card"><span class="class-range">Primary 2–7</span><h3>Primary Education</h3><p>Build strong foundations and prepare for primary leaving examinations through structured lessons.</p><a href="{{ url_for('register',course='primary') }}">Register for Primary →</a></article>
-    <article class="academic-card ordinary-card"><span class="class-range">Senior 1–4</span><h3>O’Level Education</h3><p>Learn across the Ordinary Level curriculum and develop confidence in your secondary studies.</p><a href="{{ url_for('register',course='olevel') }}">Register for O’Level →</a></article>
-    <article class="academic-card advanced-card"><span class="class-range">Senior 5–6</span><h3>A’Level Education</h3><p>Study advanced subjects with teacher guidance and prepare for your next academic step.</p><a href="{{ url_for('register',course='alevel') }}">Register for A’Level →</a></article>
+    <article class="academic-card primary-card"><div class="programme-top"><span class="class-range">Primary 2–7</span><span class="programme-accent" aria-hidden="true"></span></div><h3>Primary Education</h3><p>Build strong foundations and prepare for primary leaving examinations through structured lessons.</p><a href="{{ url_for('register',course='primary') }}">Register for Primary →</a></article>
+    <article class="academic-card ordinary-card"><div class="programme-top"><span class="class-range">Senior 1–4</span><span class="programme-accent" aria-hidden="true"></span></div><h3>O’Level Education</h3><p>Learn across the Ordinary Level curriculum and develop confidence in your secondary studies.</p><a href="{{ url_for('register',course='olevel') }}">Register for O’Level →</a></article>
+    <article class="academic-card advanced-card"><div class="programme-top"><span class="class-range">Senior 5–6</span><span class="programme-accent" aria-hidden="true"></span></div><h3>A’Level Education</h3><p>Study advanced subjects with teacher guidance and prepare for your next academic step.</p><a href="{{ url_for('register',course='alevel') }}">Register for A’Level →</a></article>
   </div>
 </section>
 
-<section class="home-section how-learning">
+<section class="home-section how-learning" id="how-learning">
  <figure><img src="{{ url_for('static',filename='images/online-teacher.png') }}" width="1536" height="1024" loading="lazy" alt="Illustration of a teacher guiding an online lesson"><figcaption>Illustrative image · teacher-led learning</figcaption></figure>
  <div><h2>School wherever you are.</h2><p>Learn with your teacher and track your progress from your own account.</p>
  <dl><dt>Register for your exact class</dt><dd>Choose your programme and class. The school confirms your enrolment.</dd>
  <dt>Follow your timetable</dt><dd>View the date, start and end time of scheduled lessons and opt in to email reminders.</dd>
  <dt>Learn, practise and progress</dt><dd>Join live lessons, access approved learning materials and check your academic reports.</dd></dl>
- <a class="button secondary" href="{{ url_for('register') }}">Start registration</a></div>
+ <a class="button secondary" href="{{ url_for('dashboard') if current_user.is_authenticated else url_for('register') }}">{{ "My dashboard" if current_user.is_authenticated else "Start registration" }}</a></div>
 </section>
 
 <section class="home-section" id="short-courses">
  <div class="home-heading"><div><h2>Learn a language or a practical skill</h2><p>Flexible programmes for learners, adults and older learners.</p></div><a href="{{ url_for('courses') }}">Browse all short courses →</a></div>
- <div class="academic-cards">
+ <div class="course-showcase"><figure class="course-showcase-image"><img src="{{ url_for('static',filename='images/short-course-learning.webp') }}" width="1536" height="1024" loading="lazy" alt="Illustrative adult and younger learners practising digital skills together"><figcaption>Illustrative image · lifelong learning</figcaption></figure><div class="academic-cards course-list-home">
  {% for d in departments %}<article class="short-course-card"><h3>{{ d.name }}</h3><p>{% if d.id == 'languages' %}Kiswahili, Arabic and French.{% elif d.id == 'adult' %}Literacy, numeracy, digital and business skills.{% else %}Computer basics, Word, Excel, PowerPoint, design, programming and more.{% endif %}</p><strong>UGX 150,000 <small>/ month</small></strong><a href="{{ url_for('courses') }}#{{ d.id }}">Explore courses →</a></article>{% endfor %}
- </div>
+ </div></div>
 </section>
 
 <section class="home-section fees-section" id="fees">

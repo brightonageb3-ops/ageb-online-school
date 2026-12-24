@@ -1,10 +1,12 @@
 {% extends "base.html" %}{% block title %}Sign in | AGEB{% endblock %}
 {% block content %}
+<div class="auth-layout">
+<aside class="auth-visual"><img src="{{ url_for('static',filename='images/online-learning.png') }}" width="1536" height="1024" alt="Illustrative learners studying online"><div><strong>Education Without Limits.</strong><p>Access your timetable, classrooms and academic progress.</p><small>Illustrative image · online learning</small></div></aside>
 <section class="form-card"><p class="eyebrow">WELCOME BACK</p><h1>Sign in to AGEB</h1>
 <form method="post">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <label>Email address<input type="email" name="email" required autocomplete="username"></label>
   <label>Password<input type="password" name="password" required autocomplete="current-password"></label>
   <button class="button" type="submit">Sign in</button>
-</form><p class="muted">New learner? <a href="{{ url_for('register') }}">Register here</a>.</p><p>Forgot your password? <a href="{{ url_for('forgot_password') }}">Recover your password by email</a>. If you have not verified your recovery email, <a href="https://wa.me/256769793990">contact AGEB administration</a>.</p></section>
+</form><p class="muted">New learner? <a href="{{ url_for('register') }}">Register here</a>.</p><p>Forgot your password? <a href="{{ url_for('forgot_password') }}">Recover your password by email</a>. If you have not verified your recovery email, <a href="https://wa.me/256769793990">contact AGEB administration</a>.</p></section></div>
 {% endblock %}
