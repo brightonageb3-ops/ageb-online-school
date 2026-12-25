@@ -1,0 +1,356 @@
+/* AGEB Stage 16 | Royal blue, emerald and gold.
+   Visual-only cascade: preserve every route, form, responsive layout,
+   official badge and the independent Christmas greeting. */
+:root {
+  --navy:#092d63;
+  --blue:#185bcc;
+  --blue-dark:#1248a1;
+  --green:#087a53;
+  --green-dark:#075b43;
+  --gold:#f4ca5a;
+  --gold-ink:#76500b;
+  --ink:#172d47;
+  --muted:#4b6074;
+  --line:#d6e2f0;
+  --canvas:#f2f6fc;
+  --surface:#fff;
+  --pale:#e9f1fe;
+  --blue-soft:#eaf2ff;
+  --green-soft:#e6f5ec;
+  --gold-soft:#fff6de;
+  --danger:#a52835;
+  --brand-shadow:0 8px 24px #092d630b;
+}
+body {background:var(--canvas);color:var(--ink)}
+a {color:var(--blue-dark)}
+a:hover {color:var(--navy)}
+h1 {color:var(--navy)}
+small,.muted {color:var(--muted)}
+.eyebrow {color:var(--green-dark)}
+/* White text belongs on saturated backgrounds; gold is reserved for emphasis. */
+a:focus-visible,button:focus-visible,summary:focus-visible {
+  outline:3px solid var(--blue);outline-offset:3px;
+}
+input:focus-visible,select:focus-visible,textarea:focus-visible {
+  border-color:var(--blue);outline:3px solid #a9c8ff;outline-offset:1px;
+}
+.topbar,.site-footer,.public-hero,.feature-strip,.dashboard-banner,.registration-guide,.auth-visual,.admissions-panel,.holiday-greeting {
+  --dark-focus:#ffe08c;
+}
+.topbar :focus-visible,.site-footer :focus-visible,.public-hero :focus-visible,
+.feature-strip :focus-visible,.dashboard-banner :focus-visible,.registration-guide :focus-visible,
+.auth-visual :focus-visible,.admissions-panel :focus-visible,.holiday-greeting :focus-visible {
+  outline:3px solid var(--dark-focus);outline-offset:3px;
+}
+/* Shared controls. Keep warning/destructive controls red, not school blue. */
+.button {
+  background:var(--blue);color:#fff;box-shadow:0 3px 10px #185bcc19;
+}
+.button.button:not(.secondary):not(:where(.admission-button,.danger-button,.live-join)):hover {
+  background:var(--blue-dark);color:#fff;
+}
+.button.secondary,.menu-toggle {
+  background:var(--blue-soft);color:var(--navy);border:1px solid #ccdbf4;
+  box-shadow:none;
+}
+.button.secondary:hover,.menu-toggle:hover {background:#dce9ff;color:var(--navy)}
+.small-button {background:var(--green);color:#fff}
+.small-button:hover {background:var(--green-dark);color:white}
+.button.danger-button,.small-button.danger-button,.small-button.remove-question,
+.live-panel .live-end-form .button {
+  background:var(--danger);color:#fff;
+}
+.button.danger-button:not(.secondary):hover,.small-button.danger-button:hover,.small-button.remove-question:hover,
+.live-panel .live-end-form .button:hover {
+  background:#84202c;color:#fff;
+}
+.live-panel .live-join {background:var(--green);color:white}
+.live-panel .button.live-join:hover {background:var(--green-dark);color:white}
+input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),select,textarea {
+  background:#fff;color:var(--ink);border-color:#b8cbe0;
+}
+input:focus,select:focus,textarea:focus {border-color:var(--blue)}
+input[type=checkbox],input[type=radio] {accent-color:var(--blue)}
+.tile,.form-card,.hero-card,.table-wrap {
+  border-color:var(--line);box-shadow:var(--brand-shadow);
+}
+.callout {background:var(--blue-soft);color:var(--navy);border-color:#cadcf9}
+.alert {border:1px solid transparent}
+.alert.success {background:var(--green-soft);color:#075a37;border-color:#b8ddc8}
+.alert.info {background:var(--blue-soft);color:#123f85;border-color:#c5dafa}
+.alert.warning,.status-tag.warning,.choice-state {
+  background:var(--gold-soft);color:#75510a;border-color:#ebd69c;
+}
+.alert.danger {background:#feedef;color:#922b34;border-color:#efc3c9}
+.choice-state.choice-ready {background:var(--green-soft);color:#075a37}
+.notice {background:var(--green-soft);color:var(--green-dark);border-left-color:var(--green)}
+
+/* One confident school header, paired with a matching footer. */
+.topbar {
+  background:var(--navy);
+  border-bottom:3px solid var(--gold);
+  box-shadow:0 5px 20px #092d631c;
+}
+.topbar .brand,.topbar .brand:hover {color:white}
+.topbar .brand small {color:#bcebd2}
+.topbar .brand img {background:#fff;border-radius:50%;object-fit:contain}
+.topbar #main-navigation a:not(.nav-button) {color:#f2f6ff;border-radius:6px}
+.topbar #main-navigation a:not(.nav-button):hover {
+  color:#ffe08c;background:#ffffff13;
+}
+.topbar .nav-button {background:var(--gold);color:var(--navy);box-shadow:0 3px 14px #061b4525}
+.topbar .nav-button:hover {background:#ffe293;color:var(--navy)}
+.topbar form .nav-button {
+  background:transparent;border:1px solid #b6c9e7;color:white;box-shadow:none;
+}
+.topbar form .nav-button:hover {background:#ffffff18;color:white}
+.topbar .menu-toggle {
+  background:#ffffff12;color:white;border:1px solid #b4c8e7;
+}
+.topbar .menu-toggle:hover {background:#ffffff22;color:white}
+.site-footer {
+  background:#082555;border-top:4px solid var(--gold);color:#dce8fc;
+}
+.footer-inner strong,.footer-links a {color:#fff}
+.footer-links a:hover {color:#ffe08c}
+
+/* Homepage: colour is deliberately concentrated in the most useful sections. */
+.public-home {background:var(--canvas)}
+.public-hero {
+  background:linear-gradient(115deg,#092d63 0%,#113d8a 52%,#1851ae 100%);
+  border-color:#113d8a;color:#fff;
+  box-shadow:0 16px 38px #092d6325;
+}
+.public-hero::before {background:var(--gold)}
+.public-hero h1 {color:#fff}
+.public-hero h1 em {color:#ffda78}
+.hero-copy>p {color:#e7efff}
+.admissions-link {background:#d8f2e3;color:#075b43}
+.admissions-link:hover {background:#c7ead6;color:#064831}
+.public-hero .admission-button,.admissions-panel .admission-button {
+  background:var(--gold);color:var(--navy);box-shadow:0 4px 14px #061d512e;
+}
+.public-hero .admission-button:hover,.admissions-panel .admission-button:hover {
+  background:#ffe293;color:var(--navy);
+}
+.public-hero .button.secondary,.admissions-panel .button.secondary {
+  background:#ffffff16;color:white;border-color:#ffffffa0;box-shadow:none;
+}
+.public-hero .button.secondary:hover,.admissions-panel .button.secondary:hover {
+  background:#ffffff2a;color:white;
+}
+.public-hero .hero-contact,.public-hero .hero-contact:hover {color:#d8f7e4}
+.hero-visual {
+  border:2px solid #ffffffc0;background:#fff;
+  box-shadow:8px 8px 0 var(--gold),0 15px 38px #061b4540;
+}
+.hero-visual figcaption {background:#fff;color:var(--muted)}
+.feature-strip {
+  background:linear-gradient(110deg,#075b43,#08754f);color:#fff;
+  box-shadow:0 8px 22px #075b4320;
+}
+.feature-strip>a {color:white;border-color:#ffffff39}
+.feature-strip>a:hover {color:white;background:#ffffff13}
+.feature-strip strong {color:#fff}
+.feature-strip a div>span {color:#e1f7ec}
+.feature-strip .feature-symbol {background:#e5f6ec;color:var(--green-dark)}
+.feature-strip .feature-arrow {color:#ffdd83}
+.home-heading h2,.faq-intro h2 {color:var(--navy)}
+.home-heading p,.faq-intro p {color:var(--muted)}
+
+/* Each school level has a distinct, harmonious colour cue. */
+.academic-card {
+  --card-color:var(--green-dark);--card-tint:#d9f0e2;
+  --card-accent:#0d9865;
+  background:linear-gradient(155deg,#f9fffb,#e9f7ee);
+  border-color:#b9dec9;border-top-color:var(--card-accent);
+  box-shadow:0 8px 24px #075b430c;
+}
+.ordinary-card {
+  --card-color:#16479a;--card-tint:#dce9ff;--card-accent:var(--blue);
+  background:linear-gradient(155deg,#f9fbff,#eaf2ff);
+  border-color:#bfd3f2;border-top-color:var(--card-accent);
+  box-shadow:0 8px 24px #185bcc0c;
+}
+.advanced-card {
+  --card-color:var(--gold-ink);--card-tint:#f8e7b6;--card-accent:#dcae35;
+  background:linear-gradient(155deg,#fffefa,#fff4d8);
+  border-color:#e9d6a0;border-top-color:var(--card-accent);
+  box-shadow:0 8px 24px #76500b0c;
+}
+.academic-card h3 {color:var(--navy)}
+.academic-card p {color:#40566d}
+.academic-card a {color:var(--card-color);border-top-color:#18396322}
+.academic-card a:hover {color:var(--card-color)}
+.academic-card .class-range,.programme-accent {color:var(--card-color);background:var(--card-tint)}
+.how-learning {
+  background:linear-gradient(120deg,#e9f2ff,#f4f9ff);
+  border:1px solid #cddff6;color:var(--ink);
+  box-shadow:var(--brand-shadow);
+}
+.how-learning h2 {color:var(--navy)}
+.how-learning p,.how-learning dd {color:#415b71}
+.how-learning dt {color:var(--green-dark)}
+.how-learning dl {border-left-color:#0c9465}
+.how-learning figure {border-color:#c5dbf0;box-shadow:0 7px 20px #092d6316}
+.how-learning .button.secondary {background:var(--blue);color:white;border:1px solid var(--blue)}
+.how-learning .button.secondary:hover {background:var(--blue-dark);color:white}
+.course-showcase-image,.course-directory-hero {
+  border-color:#c5ded0;
+}
+.course-directory-hero {background:linear-gradient(125deg,#def2e6,#f3fbf6)}
+.course-list-home .short-course-card {
+  border-color:#c7d9ed;border-left:4px solid var(--blue);
+  background:linear-gradient(120deg,#edf4ff,#fff 85%);
+}
+.course-list-home .short-course-card:nth-child(2) {
+  border-color:#c2ddcc;border-left-color:#0d9865;
+  background:linear-gradient(120deg,#eaf7ef,#fff 85%);
+}
+.course-list-home .short-course-card:nth-child(3) {
+  border-color:#ebdaaa;border-left-color:#dcae35;
+  background:linear-gradient(120deg,#fff7e1,#fff 85%);
+}
+.course-list-home .short-course-card h3 {color:var(--navy)}
+.course-list-home .short-course-card strong {color:var(--green-dark)}
+.course-directory-section .grid>.tile {border-top-color:var(--blue)}
+.course-directory-section#adult .grid>.tile {border-top-color:#0d9865}
+.course-directory-section#computer .grid>.tile {border-top-color:#dcae35}
+.programme-note {color:var(--green-dark)}
+
+/* Tuition, FAQs and public calls to action. */
+.public-home .fees-section {border-color:var(--line);box-shadow:var(--brand-shadow)}
+.public-home .fees-table th {background:var(--navy);color:#fff}
+.public-home .fees-table tbody tr:nth-child(even) {background:#f0f5fd}
+.public-home .fees-table td strong {color:var(--green-dark)}
+.public-home .fees-table tbody tr:hover {background:#e2efff}
+.faq-section {background:#e8f1ff;border-color:#c6d9f5}
+.faq-list {border-color:#c5d8f3}
+.faq-list details+details {border-color:#d5e2f2}
+.faq-list summary {color:var(--navy)}
+.faq-list summary::after {color:var(--blue-dark)}
+.faq-list summary:hover,.faq-list details[open]>summary {background:#dceaff}
+.admissions-panel {
+  background:linear-gradient(115deg,#092d63,#1248a1);
+  border:1px solid #1248a1;
+  box-shadow:0 10px 25px #092d6320;
+}
+.admissions-panel h2 {color:#fff}
+.admissions-panel p {color:#e4efff}
+
+/* Authentication and protected dashboards. */
+.auth-visual,.registration-guide {
+  background:linear-gradient(135deg,#092d63,#1248a1);color:white;border-color:#1248a1;
+}
+.auth-visual p,.auth-visual small,.registration-guide ol,.registration-guide p {color:#e8f2ff}
+.registration-guide h2 {color:white}
+.registration-guide .button.secondary {background:var(--gold);color:var(--navy);border:0}
+.registration-guide .button.secondary:hover {background:#ffe293;color:var(--navy)}
+.auth-layout>.form-card,.registration-layout>.form-card {
+  border-top:4px solid var(--blue);
+  box-shadow:var(--brand-shadow);
+}
+.portal-page {background:var(--canvas)}
+.portal-sidebar {background:white;border-color:var(--line);box-shadow:var(--brand-shadow)}
+.sidebar-account {background:var(--blue-soft);color:var(--navy)}
+.account-initial {background:var(--blue);color:#fff}
+.nav-group h2 {color:#4b6074}
+#portal-navigation a {color:var(--ink)}
+#portal-navigation a:hover {background:var(--blue-soft);color:var(--navy)}
+#portal-navigation .nav-active {
+  background:#e3edff;color:#1248a1;box-shadow:inset 4px 0 var(--blue);
+}
+.portal-page .dashboard-banner {
+  background:linear-gradient(115deg,#092d63 0%,#1248a1 62%,#0a6558 100%);
+  box-shadow:0 9px 26px #092d631f;border-bottom:3px solid var(--gold);
+}
+.dashboard-banner h1 {color:white}
+.dashboard-banner p {color:#e8f1ff}
+.dashboard-banner p.eyebrow {color:#d5f6e2}
+.dashboard-actions .button:not(.secondary) {background:var(--gold);color:var(--navy)}
+.dashboard-banner .dashboard-actions .button:not(.secondary):hover {background:#ffe293!important;color:var(--navy)}
+.dashboard-actions .button.secondary {background:#ffffff15;color:white;border-color:#dbe8ff}
+.dashboard-actions .button.secondary:hover {background:#ffffff28!important;color:white}
+.portal-page .dashboard-next,.class-status-card {
+  background:#fff;border-color:var(--line);border-top-color:var(--blue);
+}
+.portal-page .next-list article {background:var(--blue-soft);border-left-color:var(--blue)}
+.portal-page .next-list strong {color:var(--green-dark)}
+.portal-page .portal-section {
+  --section-color:#185bcc;--section-link:#1248a1;--section-soft:#eaf2ff;
+}
+.portal-page .portal-section[aria-labelledby="finance-tools"],
+.portal-page .portal-section[aria-labelledby="account-tools"] {
+  --section-color:#139763;--section-link:#075b43;--section-soft:#e6f5ec;
+}
+.portal-page .portal-section[aria-labelledby="communication-tools"] {
+  --section-color:#c99a21;--section-link:#76500b;--section-soft:#fff6de;
+}
+.portal-page .portal-section[aria-labelledby="admin-tools"] {
+  --section-color:#185bcc;--section-link:#1248a1;--section-soft:#eaf2ff;
+}
+.portal-page .portal-section>h2 {border-left-color:var(--section-color)}
+.portal-page .portal-section[aria-labelledby] .tile {
+  border-color:var(--line);border-top-color:var(--section-color);background:white;
+  box-shadow:var(--brand-shadow);
+}
+.portal-page .portal-section[aria-labelledby] .tile:hover {
+  border-color:var(--section-color);background:#fcfdff;
+}
+.portal-page .portal-section .tile>a:first-of-type {
+  background:var(--section-soft);color:var(--section-link);
+}
+.portal-page .portal-section .tile>a:first-of-type:hover {
+  color:var(--section-link);box-shadow:inset 0 0 0 1px var(--section-color);
+}
+.portal-page table th {background:#e1ecfd;color:var(--navy)}
+.portal-page table tbody tr:nth-child(even) {background:#f4f7fc}
+.portal-page .week-date {background:#e1ecfd}
+.portal-page .week-today .week-date {background:var(--green-soft)}
+.portal-page .week-today {border-color:#8fc6a9}
+.portal-page .schedule-time {color:var(--green-dark)}
+.portal-page .tuition-overview {background:var(--green-soft);border-color:#bfddcc}
+.portal-page .payment-choice.choice-selected {background:#eaf7ef;border-color:var(--green)}
+.progress-percent {color:var(--green-dark)}
+progress {background:#dce6f3;accent-color:var(--green)}
+progress::-webkit-progress-bar {background:#dce6f3}
+progress::-webkit-progress-value {background:var(--green)}
+progress::-moz-progress-bar {background:var(--green)}
+.ops-metrics>div {background:var(--blue-soft);border-color:#c8d9f4}
+.ops-metrics strong {color:var(--navy)}
+.live-panel.live-panel {border-left-color:var(--blue);box-shadow:var(--brand-shadow)}
+.live-indicator.live-indicator {background:var(--blue-soft);color:var(--navy)}
+.live-panel .live-indicator.is-open {background:var(--green-soft);color:var(--green-dark)}
+.live-panel.live-panel .live-setup {border-top-color:var(--line)}
+.live-panel.live-panel .live-setup form {background:var(--canvas)}
+.live-panel.live-panel .live-end-form .button {background:var(--danger)}
+.live-panel.live-panel .live-end-form .button:hover {background:#84202c}
+.report-letterhead {border-bottom-color:var(--navy)}
+.report-metrics div {background:var(--blue-soft)}
+.completion-paper {border-color:#bd953b;background:white}
+.certificate-seal {border-top-color:#bd953b}
+/* Keep the separate Christmas section's green and gold intact. */
+.holiday-greeting {background-color:#123f31}
+.holiday-dismiss {color:#fff}
+.holiday-dismiss:hover {color:white}
+
+/* Existing phone/tablet arrangements remain intact. */
+@media(max-width:850px){
+  .hero-visual {box-shadow:6px 6px 0 var(--gold)}
+  .topbar .collapsible-nav.nav-open {background:#ffffff09;border-radius:10px;padding:5px}
+}
+@media(max-width:570px) {
+  .hero-visual {box-shadow:4px 4px 0 var(--gold)}
+  .public-hero::before {background:var(--gold)}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after {transition:none!important;animation:none!important;scroll-behavior:auto!important}
+}
+@media print {
+  body,.portal-page,.report-paper,.completion-paper {background:white!important;color:#111}
+  .tile,.table-wrap,.form-card,.report-paper,.completion-paper {box-shadow:none}
+  .portal-page table th,.portal-page table tbody tr:nth-child(even),.report-metrics div {background:white!important;color:#111}
+  .report-letterhead,.report-caption,.report-signoff {color:#111}
+  .report-letterhead {border-bottom-color:#111}
+  .completion-paper {border-color:#bd953b}
+}
