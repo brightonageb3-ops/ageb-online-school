@@ -3,9 +3,9 @@
 <div class="registration-layout"><aside class="registration-guide">
 <img src="{{ url_for('static',filename='images/ageb-logo.webp') }}" width="94" height="94" alt="AGEB Online School official badge">
 <h2>Join AGEB ONLINE SCHOOL</h2>
-<ol><li>Choose your programme and exact school class.</li><li>Submit your account registration.</li><li>Wait for approval from school administration before signing in.</li></ol>
+<ol><li>Choose your programme and exact school class.</li><li>Submit your account registration.</li><li>{% if admission_enabled %}Sign in to complete email verification and required tuition for eligible admissions.{% else %}Wait for approval from school administration before signing in.{% endif %}</li></ol>
 <p>Need help choosing a class or course?</p><a class="button secondary" href="https://wa.me/256769793990">Contact admissions</a>
-</aside><section class="form-card"><p class="eyebrow">NEW LEARNER</p><h1>Create a learner account</h1><p>After registration, AGEB administration must approve your account before you can sign in. If you are a minor, register with your parent or guardian's guidance. The school uses registration details for account administration and learning records.</p>
+</aside><section class="form-card"><p class="eyebrow">NEW LEARNER</p><h1>Create a learner account</h1><p>{% if admission_enabled %}Eligible new applications can sign in to a restricted admission portal to verify email and pay the required tuition. Classes remain locked until approved. Other applications will be reviewed by school administration.{% else %}After registration, AGEB administration must approve your account before you can sign in.{% endif %} If you are a minor, register with your parent or guardian's guidance. The school uses registration details for account administration and learning records.</p>
 <form method="post">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <label>Full name<input name="full_name" required maxlength="120" autocomplete="name"></label>

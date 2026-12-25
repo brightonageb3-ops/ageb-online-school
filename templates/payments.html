@@ -1,5 +1,5 @@
 {% extends "base.html" %}{% block title %}Tuition payments | AGEB{% endblock %}{% block content %}
-<h1>Tuition and payments</h1><p>View the percentage paid, confirm your outstanding balance, and choose how to pay. Percentages are calculated from confirmed funds; pending or rejected claims are not included.</p>
+{% if not current_user.approved %}<p><a href="{{ url_for('admission_portal') }}">← My admission requirements</a></p>{% endif %}<h1>Tuition and payments</h1><p>View the percentage paid, confirm your outstanding balance, and choose how to pay. Percentages are calculated from confirmed funds; pending or rejected claims are not included.</p>
 <section class="tuition-overview"><h2>Tuition payment progress</h2><p class="muted">All recorded billing periods · each learner separately</p>{% include 'tuition_summary.html' %}</section>
 <h2>Payment progress by bill</h2>{% with fees=bills %}{% include 'fee_table.html' %}{% endwith %}
 <h2>Choose a payment method</h2>
