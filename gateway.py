@@ -69,7 +69,7 @@ def install_gateway(app,db,User,roles_required,csrf):
         payer=db.relationship(User)
     models["OnlinePayment"]=OnlinePayment
     def allowed(fee):
-        return current_user.role=="admin" or (current_user.role=="learner" and fee.learner_id==current_user.id) or (current_user.role=="parent" and fee.learner.active and fee.learner.approved and db.session.get(ParentLink,(current_user.id,fee.learner_id)) is not None)
+        return current_user.role=="admin" or (current_user.role=="learner" and fee.learner_id==current_user.id and app.extensions["ageb_admission_bill_allowed"](current_user,fee)) or (current_user.role=="parent" and fee.learner.active and fee.learner.approved and db.session.get(ParentLink,(current_user.id,fee.learner_id)) is not None)
     def audit(action,payer_id): db.session.add(Audit(actor_id=payer_id,action=action))
     @app.context_processor
     def context():
@@ -77,7 +77,7 @@ def install_gateway(app,db,User,roles_required,csrf):
     @app.post("/tuition/checkout")
     @roles_required("learner","parent")
     def online_checkout():
-        if not enabled(): abort(400,description="Online checkout is not configured.")
+        if not enabled() or (not current_user.approved and mode()!="live"): abort(400,description="Live online checkout is not configured.")
         try: fid=int(request.form.get("fee_id",""));amount=int(request.form.get("amount",""))
         except ValueError: abort(400)
         fee=Fee.query.filter_by(id=fid).with_for_update().first_or_404()

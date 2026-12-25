@@ -138,6 +138,8 @@ def install_learner_management(app, db, User, Classroom, roles_required):
             if request.form.get("confirm", "").strip() != "DELETE":
                 abort(400, description="Type DELETE to confirm permanent deletion.")
             # Remove dependencies before the user record. Role guard prevents staff deletion.
+            if "AdmissionCase" in models:
+                models["AdmissionCase"].query.filter_by(user_id=uid).delete(synchronize_session=False)
             for key, field in (("Submission", "learner_id"), ("Attendance", "learner_id"),
                                ("Enrollment", "learner_id"), ("ProgrammeRequest", "learner_id"),
                                ("ResetRequired", "user_id"), ("Audit", "actor_id")):

@@ -81,7 +81,7 @@ def install_expanded(app,db,User,roles_required):
         return redirect(url_for("programme_requests"))
     def permitted_fee(fee):
         if current_user.role=="admin": return True
-        if current_user.role=="learner": return fee.learner_id==current_user.id
+        if current_user.role=="learner": return fee.learner_id==current_user.id and app.extensions["ageb_admission_bill_allowed"](current_user,fee)
         if current_user.role=="parent": return fee.learner.active and fee.learner.approved and db.session.get(ParentLink,(current_user.id,fee.learner_id)) is not None
         return False
     def allowed_learners():
@@ -90,7 +90,7 @@ def install_expanded(app,db,User,roles_required):
         ids=[l.learner_id for l in ParentLink.query.filter_by(parent_id=current_user.id).all()]
         return User.query.filter(User.id.in_(ids), User.role=="learner",User.active.is_(True),User.approved.is_(True)).order_by(User.full_name).all()
     def allowed_fees():
-        return Fee.query.filter(Fee.learner_id.in_([l.id for l in allowed_learners()])).order_by(Fee.id.desc()).all()
+        return [fee for fee in Fee.query.filter(Fee.learner_id.in_([l.id for l in allowed_learners()])).order_by(Fee.id.desc()).all() if permitted_fee(fee)]
     def dashboard_tuition():
         return summarize(allowed_learners(),allowed_fees())
     app.extensions["ageb_dashboard_tuition"]=dashboard_tuition
@@ -120,13 +120,13 @@ def install_expanded(app,db,User,roles_required):
         claims=PaymentClaim.query.filter(PaymentClaim.fee_id.in_([f.id for f in bills])).order_by(PaymentClaim.id.desc()).all()
         OnlinePayment=models.get("OnlinePayment")
         payments=OnlinePayment.query.filter(OnlinePayment.fee_id.in_([f.id for f in bills])).order_by(OnlinePayment.id.desc()).all() if OnlinePayment else []
-        from gateway import enabled as gateway_enabled
+        from gateway import enabled as gateway_enabled, mode as gateway_mode
         selected=request.args.get("method","")
         if selected not in ("","manual","automatic"): abort(400,description="Choose manual or automatic payment.")
         outstanding=any(f.amount>f.paid for f in bills)
         return render_template("payments.html",bills=bills,claims=claims,methods=methods,payments=payments,
                                summaries=summarize(allowed_learners(),bills),selected=selected,
-                               has_outstanding=outstanding,auto_available=gateway_enabled())
+                               has_outstanding=outstanding,auto_available=gateway_enabled() and (current_user.approved or gateway_mode()=="live"))
     @app.route("/admin/payment-methods",methods=["GET","POST"])
     @roles_required("admin")
     def payment_methods():

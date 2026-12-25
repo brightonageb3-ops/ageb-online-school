@@ -4,6 +4,7 @@ import hashlib
 import hmac
 from course_catalog import COURSES
 from seasonal_theme import holiday_greeting
+from admission_assistant import PENDING_ENDPOINTS, PAYMENT_ENDPOINTS
 from class_routing import CLASS_GROUPS, CLASS_NAMES, LEVEL_COURSE, NON_SCHOOL, valid_class
 from flask import Response
 from functools import wraps
@@ -16,6 +17,7 @@ from flask_login import LoginManager, UserMixin, login_user, logout_user, login_
 from flask_wtf.csrf import CSRFProtect
 from werkzeug.security import generate_password_hash, check_password_hash
 from sqlalchemy import or_
+from sqlalchemy.exc import SQLAlchemyError
 
 app = Flask(__name__)
 production = os.environ.get("RENDER") == "true" or os.environ.get("AGEB_PRODUCTION") == "1"
@@ -80,7 +82,13 @@ def load_user(user_id):
         user = db.session.get(User, int(uid))
     except (AttributeError, ValueError, TypeError):
         return None
-    return user if user and user.active and user.approved and hmac.compare_digest(user.get_id(), user_id) else None
+    if not user or not user.active or not hmac.compare_digest(user.get_id(), user_id):
+        return None
+    if user.approved:
+        return user
+    if request.endpoint in PENDING_ENDPOINTS and app.extensions["ageb_admission_session"](user):
+        return user
+    return None
 
 def roles_required(*roles):
     def decorator(view):
@@ -88,9 +96,15 @@ def roles_required(*roles):
         @login_required
         def wrapped(*args, **kwargs):
             if not current_user.active or not current_user.approved:
-                logout_user()
-                flash("Your account is awaiting approval or has been disabled.", "warning")
-                return redirect(url_for("login"))
+                pending = (request.endpoint in PENDING_ENDPOINTS and
+                           app.extensions["ageb_admission_session"](current_user))
+                if not pending:
+                    logout_user()
+                    flash("Your account is awaiting approval or has been disabled.", "warning")
+                    return redirect(url_for("login"))
+                if request.endpoint in PAYMENT_ENDPOINTS and not app.extensions["ageb_admission_verified"](current_user):
+                    flash("Verify your email before accessing tuition payments.", "warning")
+                    return redirect(url_for("admission_portal"))
             if current_user.role not in roles:
                 abort(403)
             return view(*args, **kwargs)
@@ -99,7 +113,15 @@ def roles_required(*roles):
 
 @app.context_processor
 def inject_school_details():
-    return {"school_name": "AGEB ONLINE SCHOOL", "school_motto": "Education Without Limits.", "school_contact_email": contact_email()}
+    admission_enabled = False
+    if request.endpoint in ("home", "register"):
+        try:
+            admission_enabled = app.extensions["ageb_admission_enabled"]()
+        except SQLAlchemyError:
+            db.session.rollback()
+            app.logger.warning("Admission policy unavailable; displaying manual admission information.")
+    return {"school_name": "AGEB ONLINE SCHOOL", "school_motto": "Education Without Limits.",
+            "school_contact_email": contact_email(), "admission_enabled": admission_enabled}
 
 @app.route("/")
 def home():
@@ -139,12 +161,16 @@ def register():
                 stage=grade
             else:
                 app.extensions["ageb_class_routing"]["confirmed"](user.id,NON_SCHOOL)
-            db.session.add(app.extensions["ageb_models"]["ProgrammeRequest"](learner_id=user.id,course=course,stage=stage))
+            programme = app.extensions["ageb_models"]["ProgrammeRequest"](learner_id=user.id,course=course,stage=stage)
+            db.session.add(programme)
+            db.session.flush()
+            admission_case = app.extensions["ageb_admission_register"](user, programme)
             if request.form.get("lesson_email")=="yes":
                 db.session.add(app.extensions["ageb_models"]["ReminderPreference"](user_id=user.id,email=user.email,enabled=True))
             app.extensions["ageb_email_registration"](user, request.form.get("admission_email")=="yes")
             db.session.commit()
-            flash("Registration received. An AGEB administrator must approve your account before you can sign in.", "success")
+            flash("Registration received. Sign in to complete email verification and the required tuition payment." if admission_case else
+                  "Registration received. An AGEB administrator must approve your account before you can sign in.", "success")
             return redirect(url_for("login"))
     return render_template("register.html", selected_course=request.args.get("course","") if request.method=="GET" else request.form.get("course",""))
 
@@ -158,7 +184,11 @@ def login():
             login_user(user)
             flash("Welcome back, " + user.full_name + ".", "success")
             return redirect(url_for("dashboard"))
-        if user and (not user.approved or not user.active):
+        if user and app.extensions["ageb_admission_session"](user) and user.check_password(password):
+            login_user(user)
+            flash("Complete your admission requirements before accessing lessons.", "info")
+            return redirect(url_for("admission_portal"))
+        if user and (not user.approved or not user.active) and user.check_password(password):
             flash("Your account is not yet approved or is disabled. Please contact AGEB administration.", "warning")
         else:
             flash("The email or password is incorrect.", "danger")
@@ -256,7 +286,7 @@ def admin_create_user():
 @app.route("/admin/users/<int:user_id>/approve", methods=["POST"])
 @roles_required("admin")
 def approve_user(user_id):
-    user = db.get_or_404(User, user_id)
+    user = User.query.filter_by(id=user_id).populate_existing().with_for_update().first_or_404()
     first_approval = not user.approved
     user.approved = True
     user.active = True
@@ -271,7 +301,7 @@ def approve_user(user_id):
 @app.route("/admin/users/<int:user_id>/disable", methods=["POST"])
 @roles_required("admin")
 def disable_user(user_id):
-    user = db.get_or_404(User, user_id)
+    user = User.query.filter_by(id=user_id).populate_existing().with_for_update().first_or_404()
     if user.id == current_user.id:
         flash("You cannot disable your own administrator account.", "danger")
     else:
@@ -334,6 +364,8 @@ from report_grades import install_report_grades
 install_report_grades(app, db, roles_required)
 from class_routing import install_class_routing
 install_class_routing(app, db, User, Classroom, roles_required)
+from admission_assistant import install_admission_assistant
+install_admission_assistant(app, db, User, roles_required)
 
 @app.get("/admin/recovery-guide")
 @roles_required("admin")
@@ -342,7 +374,7 @@ def recovery_guide():
 
 @app.get("/robots.txt")
 def robots():
-    return Response("User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /dashboard\nDisallow: /classrooms\nDisallow: /assessment/\nDisallow: /reports\nDisallow: /timetable\nDisallow: /school-id\nDisallow: /library\nDisallow: /quiz\nDisallow: /announcements\nDisallow: /parent-messages\nDisallow: /reminders\nDisallow: /jobs/\nDisallow: /account/email\nDisallow: /forgot-password\nDisallow: /reset-password\nDisallow: /certificates\nDisallow: /teachers/\nDisallow: /payroll\nSitemap: https://ageb-online-school.onrender.com/sitemap.xml\n", mimetype="text/plain")
+    return Response("User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /dashboard\nDisallow: /classrooms\nDisallow: /assessment/\nDisallow: /reports\nDisallow: /timetable\nDisallow: /school-id\nDisallow: /library\nDisallow: /quiz\nDisallow: /announcements\nDisallow: /parent-messages\nDisallow: /reminders\nDisallow: /jobs/\nDisallow: /account/email\nDisallow: /admission\nDisallow: /forgot-password\nDisallow: /reset-password\nDisallow: /certificates\nDisallow: /teachers/\nDisallow: /payroll\nSitemap: https://ageb-online-school.onrender.com/sitemap.xml\n", mimetype="text/plain")
 
 @app.get("/sitemap.xml")
 def sitemap():
