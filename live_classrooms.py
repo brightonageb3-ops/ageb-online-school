@@ -208,9 +208,15 @@ def install_live_classrooms(app, db, User, Classroom, roles_required):
                 if row.checked_in_at is None:
                     row.checked_in_at=utc_now()
                 db.session.commit()
-        response = redirect(destination,code=303 if request.method=="POST" else 302)
-        response.headers["Referrer-Policy"] = "no-referrer"
-        return response
+        # Keep the POST/redirect on AGEB. Chromium can enforce form-action
+        # 'self' on a form's cross-origin redirect, leaving a blank tab.
+        # The GET page provides a normal top-level link (no popup or iframe).
+        if request.method == "POST":
+            return redirect(url_for("live_join", rid=rid), code=303)
+        return render_template("live_join.html", room=room, live_class=session,
+                               meeting_url=destination,
+                               meeting_code=destination.rsplit("/", 1)[-1],
+                               is_learner=current_user.role == "learner")
 
     @app.get("/classrooms/<int:rid>/live/attendance")
     @roles_required("admin","teacher")
