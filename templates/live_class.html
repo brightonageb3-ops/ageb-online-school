@@ -13,7 +13,7 @@
     {% if manage %}
     <p><a class="button live-join" id="live-join" href="{{ url_for('live_join', rid=room.id) }}" target="_blank" rel="noopener noreferrer">Open Google Meet ↗</a></p>
     {% else %}
-    <form method="post" action="{{ url_for('live_join',rid=room.id) }}" target="_blank" rel="noopener noreferrer" class="live-join-form">
+    <form method="post" action="{{ url_for('live_join',rid=room.id) }}" target="_blank" rel="noopener" class="live-join-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="button live-join" id="live-join" type="submit">Join live class ↗</button>
     </form>
