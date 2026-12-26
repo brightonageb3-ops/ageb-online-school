@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Join live class | AGEB ONLINE SCHOOL{% endblock %}
+{% block content %}
+<a href="{{ url_for('classroom', rid=room.id) }}">← Back to classroom</a>
+<section class="tile">
+  <h1>Join live class</h1>
+  <p class="muted">{{ room.name }} · {{ room.subject }}</p>
+  <h2>{{ live_class.topic }}</h2>
+  <p>Teacher: <strong>{{ live_class.host.full_name }}</strong></p>
+  <p><a class="button" href="{{ meeting_url }}" rel="noreferrer" referrerpolicy="no-referrer">Open Google Meet</a></p>
+  {% if is_learner %}<p>Wait for your teacher to admit you in Meet. Your teacher confirms actual attendance.</p>{% else %}<p>Admit only the learners enrolled in this classroom.</p>{% endif %}
+</section>
+<section class="tile">
+  <h2>Google Meet not opening?</h2>
+  <p>On your phone, open the Google Meet app directly and enter this meeting code. You can select and copy it.</p>
+  <p><strong><code>{{ meeting_code }}</code></strong></p>
+  <p class="muted">Use a stable internet connection. If you cannot enter the meeting, ask your teacher to check admission in Google Meet. Keep the meeting code private.</p>
+  <p><a href="{{ url_for('classroom', rid=room.id) }}">Return to the classroom</a></p>
+</section>
+{% endblock %}

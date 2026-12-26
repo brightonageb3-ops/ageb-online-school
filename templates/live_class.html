@@ -11,11 +11,11 @@
     <h3 id="live-topic">{{ live_class.topic if live_class else '' }}</h3>
     <p>Opened by <strong id="live-host">{{ live_class.host.full_name if live_class else '' }}</strong></p>
     {% if manage %}
-    <p><a class="button live-join" id="live-join" href="{{ url_for('live_join', rid=room.id) }}" target="_blank" rel="noopener noreferrer">Open Google Meet ↗</a></p>
+    <p><a class="button live-join" id="live-join" href="{{ url_for('live_join', rid=room.id) }}">Open Google Meet</a></p>
     {% else %}
-    <form method="post" action="{{ url_for('live_join',rid=room.id) }}" target="_blank" rel="noopener" class="live-join-form">
+    <form method="post" action="{{ url_for('live_join',rid=room.id) }}" class="live-join-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button class="button live-join" id="live-join" type="submit">Join live class ↗</button>
+      <button class="button live-join" id="live-join" type="submit">Join live class</button>
     </form>
     <p class="muted">Your first join attempt is logged. Your teacher confirms actual attendance.</p>
     {% endif %}
@@ -31,7 +31,7 @@
     </form>
     <p class="muted">Closing joining here does not disconnect anyone already in Meet. If the link is shared outside AGEB, Meet's admission settings apply.</p>
     {% else %}
-    <p class="muted">Meet opens separately. Allow the microphone or camera when needed and wait for your teacher to admit you. You can keep your camera off and use audio only.</p>
+    <p class="muted">The next page gives you a direct Google Meet button and a meeting code. Allow the microphone or camera when needed and wait for your teacher to admit you. You can keep your camera off and use audio only.</p>
     {% endif %}
   </div>
   <div id="live-waiting" {% if live_class %}hidden{% endif %}>
