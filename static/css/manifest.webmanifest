@@ -1,0 +1,11 @@
+{
+ "name":"AGEB ONLINE SCHOOL",
+ "short_name":"AGEB School",
+ "description":"Education Without Limits.",
+ "start_url":"/",
+ "scope":"/",
+ "display":"standalone",
+ "background_color":"#F2F6FB",
+ "theme_color":"#092D63",
+ "icons":[{"src":"/static/images/ageb-logo.webp","sizes":"1254x1254","type":"image/webp","purpose":"any"}]
+}
