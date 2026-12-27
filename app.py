@@ -17,7 +17,7 @@ from flask_login import LoginManager, UserMixin, login_user, logout_user, login_
 from flask_wtf.csrf import CSRFProtect
 from werkzeug.security import generate_password_hash, check_password_hash
 from sqlalchemy import or_
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import DBAPIError, OperationalError, SQLAlchemyError
 
 app = Flask(__name__)
 production = os.environ.get("RENDER") == "true" or os.environ.get("AGEB_PRODUCTION") == "1"
@@ -32,6 +32,16 @@ if production and not database_url.startswith("postgresql+psycopg://"):
     raise RuntimeError("Production requires PostgreSQL, not temporary SQLite.")
 app.config["SQLALCHEMY_DATABASE_URI"] = database_url
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+# PostgreSQL (including Neon) can close idle SSL connections while a web
+# worker remains running. Validate pooled connections before checkout and
+# recycle old ones; never retry a failed write or payment automatically.
+if database_url.startswith("postgresql+"):
+    app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
+        "pool_pre_ping": True,
+        "pool_recycle": 300,
+        "connect_args": {"connect_timeout": 10},
+    }
+
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["SESSION_COOKIE_SECURE"] = production or os.environ.get("COOKIE_SECURE", "0") == "1"
@@ -402,6 +412,58 @@ def protect_response(response):
         response.headers["X-Robots-Tag"] = "noindex"
     return response
 
+def service_error_response(code):
+    # Deliberately avoid Jinja context processors, current_user and database
+    # queries. An authenticated user's error page must still work during an
+    # outage, even if their connection failed while loading the session.
+    if code == 503:
+        heading = "Temporarily unavailable"
+        message = ("The school database is temporarily unavailable. Please wait a moment "
+                   "and try again. If you were submitting a payment or other record, "
+                   "check its status before submitting again.")
+    else:
+        heading = "Something went wrong"
+        message = "The school platform encountered an error. Please try again later."
+    response = Response(
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        '<meta name="robots" content="noindex">'
+        '<title>AGEB ONLINE SCHOOL</title><link rel="stylesheet" href="/static/css/style.css">'
+        '</head><body><main class="container"><h1>AGEB ONLINE SCHOOL</h1>'
+        f'<h2>{heading}</h2><p>{message}</p><p><a href="/">Return to school website</a></p>'
+        '</main></body></html>',
+        status=code, mimetype="text/html",
+    )
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Robots-Tag"] = "noindex"
+    if code == 503:
+        response.headers["Retry-After"] = "30"
+    return response
+
+
+def rollback_failed_request():
+    try:
+        db.session.rollback()
+    except SQLAlchemyError:
+        # Discard a session that cannot be rolled back. Flask-SQLAlchemy's
+        # teardown also removes the scoped session at the end of the request.
+        try:
+            db.session.remove()
+        except SQLAlchemyError:
+            app.logger.warning("Database session cleanup failed.")
+
+
+@app.errorhandler(SQLAlchemyError)
+def database_error_page(error):
+    rollback_failed_request()
+    unavailable = isinstance(error, OperationalError) or (
+        isinstance(error, DBAPIError) and error.connection_invalidated
+    )
+    # Avoid emitting SQL statements, parameters, credentials or learner data.
+    app.logger.error("Database request failed (%s).", type(error).__name__)
+    return service_error_response(503 if unavailable else 500)
+
+
 @app.errorhandler(400)
 @app.errorhandler(403)
 @app.errorhandler(404)
@@ -409,6 +471,9 @@ def protect_response(response):
 @app.errorhandler(500)
 def error_page(error):
     code = getattr(error,"code",500)
+    if code == 500:
+        rollback_failed_request()
+        return service_error_response(500)
     message = getattr(error,"description","") if code == 400 else {403:"You do not have access to this page.",404:"Page not found.",413:"The upload is too large.",500:"The school platform encountered an error. Please try again later."}.get(code,"Request could not be completed.")
     return render_template("error.html",code=code,message=message),code
 
