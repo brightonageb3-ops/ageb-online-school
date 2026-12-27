@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block title %}Teaching whiteboard | AGEB{% endblock %}{% block content %}
+<a href="{{ url_for('classroom',rid=room.id) }}">← Classroom</a><h1>Teaching whiteboard</h1><p>{{ room.name }} · {{ room.subject }}</p>
+<section class="tile"><p>Draw, write or explain on this local board. To let learners see it, use <strong>Present now</strong> in Google Meet and share this tab. The board is not automatically saved or synchronized.</p>
+<div class="stage18-controls" data-board-controls><label>Pen colour<select id="board-color"><option value="#15355e">Navy</option><option value="#18834f">Green</option><option value="#bd262e">Red</option><option value="#ffffff">Eraser</option></select></label><label>Pen size<select id="board-size"><option value="3">Thin</option><option value="6">Medium</option><option value="12">Thick</option></select></label><button class="button secondary" id="board-undo" type="button">Undo</button><button class="button secondary" id="board-clear" type="button">Clear board</button></div>
+<canvas id="teaching-board" width="1200" height="720" aria-label="Drawing area. Draw with your mouse, pen or touch."></canvas>
+<p class="muted">Draw on the board with your finger, mouse or stylus. Use your meeting's screen-sharing controls.</p>
+<noscript><p>JavaScript must be enabled for the whiteboard.</p></noscript></section>
+<script src="{{ url_for('static',filename='js/stage18-board.js') }}" defer></script>
+{% endblock %}

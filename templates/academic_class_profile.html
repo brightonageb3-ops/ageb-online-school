@@ -8,4 +8,5 @@
 <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <label>Exact class<select name="academic_class" required>{% set selected_academic_class=assignment.requested or assignment.confirmed if assignment else '' %}{% include 'academic_class_choices.html' %}{% if manage %}<option value="non-school" {% if selected_academic_class=='non-school' %}selected{% endif %}>Non-school programme (language / adult / computer)</option>{% endif %}</select></label>
 {% if manage %}<label class="checkline"><input type="checkbox" name="confirm" value="yes" required> I have checked this learner's class.</label>{% endif %}<button class="button">{{ 'Confirm class' if manage else 'Request class' }}</button></form>
-</section>{% endblock %}
+</section>
+<section class="tile stage18-space"><h2>Class change history</h2><p>Administrator-confirmed class changes recorded since this upgrade. Changes update timetable matching; private classroom enrolments still require review.</p><ul>{% for h in history %}<li>{{ h.changed.strftime('%d %b %Y') }}: {{ class_names.get(h.previous,h.previous or 'Not assigned') }} → {{ class_names.get(h.new,h.new) }}</li>{% else %}<li>No class changes recorded since the upgrade.</li>{% endfor %}</ul></section>{% endblock %}

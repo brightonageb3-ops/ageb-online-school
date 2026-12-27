@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block title %}Free sample lesson | AGEB ONLINE SCHOOL{% endblock %}{% block content %}
+<section class="tile stage18-trial"><p class="eyebrow">AGEB ONLINE SCHOOL</p><h1>Try online learning</h1><p>Explore a free mathematics practice activity. Parents, guardians and adult learners can contact our admissions team to discuss a teacher-led trial and the right class.</p><a class="button" href="{{ contact }}" rel="noreferrer">Enquire on WhatsApp</a> <a class="button secondary" href="{{ url_for('register') }}">Register</a></section>
+<div class="stage18-space">{% include "stage18_practice.html" %}</div>
+<p>There is no registration or payment required for this public sample activity. We count aggregate sample-page requests; no individual practice results are stored. Do not share private learner information through the public enquiry link.</p>
+{% endblock %}
