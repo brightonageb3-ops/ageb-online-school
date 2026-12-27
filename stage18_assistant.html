@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block title %}Teaching assistant | AGEB{% endblock %}{% block content %}
+<a href="{{ url_for('learning_centre') }}">← Learning centre</a><h1>Teaching assistant</h1>
+<p>Generate a planning outline for free or, when configured, request an AI-assisted draft. The draft is not published automatically.</p>
+<section class="tile"><form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Education level<select name="level">{% for v in levels %}<option {% if level==v %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+<label>Task<select name="task">{% for v in tasks %}<option {% if task==v %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+<label>Generic curriculum topic<input name="topic" required maxlength="160" value="{{ topic }}" placeholder="e.g. Simple fractions"></label>
+{% if ai_ready %}<label class="checkline"><input type="checkbox" name="confirm" value="yes"> For AI requests: I am authorised staff, and this topic contains no learner names, contact details, marks or other private information. Only the topic and options are sent to the AI provider.</label>{% else %}<p class="muted">AI drafting is not activated. The free planning outline works without an API key.</p>{% endif %}
+<div class="stage18-controls"><button class="button secondary" name="mode" value="outline">Free outline</button>{% if ai_ready %}<button class="button" name="mode" value="ai">Request AI draft</button>{% endif %}</div>
+</form></section>
+{% if draft %}<section class="tile stage18-space"><h2>{{ kind }}</h2><p>Check facts, suitability and accuracy before using or publishing this text. Copy and edit it in your lesson notes.</p><div class="prewrap stage18-draft">{{ draft }}</div></section>{% endif %}
+{% endblock %}

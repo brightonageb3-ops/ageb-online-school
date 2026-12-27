@@ -103,7 +103,8 @@ def install_class_routing(app, db, User, Classroom, roles_required):
             db.session.commit()
             flash("Class request saved. An administrator must confirm it before your timetable changes.","success")
             return redirect(url_for("request_academic_class"))
-        return render_template("academic_class_profile.html", learner=current_user, assignment=profile(current_user.id), manage=False)
+        return render_template("academic_class_profile.html", learner=current_user, assignment=profile(current_user.id), manage=False,
+                               history=app.extensions["ageb_class_history"](current_user.id))
 
     @app.route("/admin/learners/<int:uid>/class",methods=["GET","POST"])
     @roles_required("admin")
@@ -112,12 +113,18 @@ def install_class_routing(app, db, User, Classroom, roles_required):
         if request.method=="POST":
             if request.form.get("confirm")!="yes":abort(400,description="Confirm the learner's class before changing timetable access.")
             grade=request.form.get("academic_class","")
+            User.query.filter_by(id=uid).with_for_update().first_or_404()
+            prior=profile(uid)
+            previous=prior.confirmed if prior else None
             set_confirmed(uid,grade)
+            if "ageb_class_history_add" in app.extensions:
+                app.extensions["ageb_class_history_add"](uid,previous,grade)
             db.session.add(Audit(actor_id=current_user.id,action=f"Confirmed timetable class for learner {uid}: {grade}"))
             db.session.commit()
             flash("Learner's timetable class confirmed. Matching scheduled lessons now appear automatically.","success")
             return redirect(url_for("confirm_academic_class",uid=uid))
-        return render_template("academic_class_profile.html",learner=learner,assignment=profile(uid),manage=True)
+        return render_template("academic_class_profile.html",learner=learner,assignment=profile(uid),manage=True,
+                               history=app.extensions["ageb_class_history"](uid))
 
     @app.post("/classrooms/<int:rid>/academic-class")
     @roles_required("admin","teacher")

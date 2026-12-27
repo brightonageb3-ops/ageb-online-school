@@ -179,12 +179,21 @@ def login():
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
+        if len(email)>255 or len(password)>200:
+            flash("The email or password is incorrect.", "danger")
+            return render_template("login.html"),400
+        allowed, attempt_key, attempt_period = app.extensions["ageb_login_attempt"](email)
+        if not allowed:
+            flash("Too many sign-in attempts. Wait up to 15 minutes and try again.", "warning")
+            return render_template("login.html"),429
         user = User.query.filter_by(email=email).first()
         if user and user.active and user.approved and user.check_password(password):
+            app.extensions["ageb_login_clear"](attempt_key,attempt_period)
             login_user(user)
             flash("Welcome back, " + user.full_name + ".", "success")
             return redirect(url_for("dashboard"))
         if user and app.extensions["ageb_admission_session"](user) and user.check_password(password):
+            app.extensions["ageb_login_clear"](attempt_key,attempt_period)
             login_user(user)
             flash("Complete your admission requirements before accessing lessons.", "info")
             return redirect(url_for("admission_portal"))
@@ -366,6 +375,8 @@ from class_routing import install_class_routing
 install_class_routing(app, db, User, Classroom, roles_required)
 from admission_assistant import install_admission_assistant
 install_admission_assistant(app, db, User, roles_required)
+from stage18 import install_stage18
+install_stage18(app, db, User, Classroom, roles_required)
 
 @app.get("/admin/recovery-guide")
 @roles_required("admin")
@@ -374,11 +385,11 @@ def recovery_guide():
 
 @app.get("/robots.txt")
 def robots():
-    return Response("User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /dashboard\nDisallow: /classrooms\nDisallow: /assessment/\nDisallow: /reports\nDisallow: /timetable\nDisallow: /school-id\nDisallow: /library\nDisallow: /quiz\nDisallow: /announcements\nDisallow: /parent-messages\nDisallow: /reminders\nDisallow: /jobs/\nDisallow: /account/email\nDisallow: /admission\nDisallow: /forgot-password\nDisallow: /reset-password\nDisallow: /certificates\nDisallow: /teachers/\nDisallow: /payroll\nSitemap: https://ageb-online-school.onrender.com/sitemap.xml\n", mimetype="text/plain")
+    return Response("User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /dashboard\nDisallow: /classrooms\nDisallow: /assessment/\nDisallow: /reports\nDisallow: /timetable\nDisallow: /school-id\nDisallow: /library\nDisallow: /quiz\nDisallow: /announcements\nDisallow: /parent-messages\nDisallow: /reminders\nDisallow: /jobs/\nDisallow: /account/email\nDisallow: /admission\nDisallow: /forgot-password\nDisallow: /reset-password\nDisallow: /certificates\nDisallow: /teachers/\nDisallow: /payroll\nDisallow: /learning-centre\nDisallow: /teaching/\nDisallow: /parent-overview\nSitemap: https://ageb-online-school.onrender.com/sitemap.xml\n", mimetype="text/plain")
 
 @app.get("/sitemap.xml")
 def sitemap():
-    return Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://ageb-online-school.onrender.com/</loc></url><url><loc>https://ageb-online-school.onrender.com/courses</loc></url></urlset>',mimetype="application/xml")
+    return Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://ageb-online-school.onrender.com/</loc></url><url><loc>https://ageb-online-school.onrender.com/courses</loc></url><url><loc>https://ageb-online-school.onrender.com/trial</loc></url></urlset>',mimetype="application/xml")
 
 @app.after_request
 def protect_response(response):
@@ -386,7 +397,7 @@ def protect_response(response):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     response.headers["Content-Security-Policy"] = "default-src 'self'; style-src 'self'; img-src 'self' data:; script-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'"
-    if request.endpoint not in ("home","courses","static","robots","sitemap","health"):
+    if request.endpoint not in ("home","courses","trial_lesson","static","robots","sitemap","health"):
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Robots-Tag"] = "noindex"
     return response

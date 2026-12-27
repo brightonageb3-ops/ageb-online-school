@@ -196,10 +196,22 @@ def install_school_hub(app, db, User, Classroom, roles_required):
         q=LibraryItem.query.filter_by(archived=False)
         if current_user.role!="admin":
             q=q.filter(db.or_(LibraryItem.room_id.is_(None),LibraryItem.room_id.in_(ids)))
+        # Apply filters only after restricting the query to accessible resources.
+        categories=[c for (c,) in q.with_entities(LibraryItem.category).distinct().order_by(LibraryItem.category).all()]
         search=request.args.get("q","").strip()[:100]
+        selected_room=request.args.get("room","")
+        selected_category=request.args.get("category","")[:60]
+        if selected_room=="school":
+            q=q.filter(LibraryItem.room_id.is_(None))
+        elif selected_room:
+            try: rid=int(selected_room)
+            except ValueError: abort(400)
+            if rid not in ids: abort(403)
+            q=q.filter_by(room_id=rid)
+        if selected_category: q=q.filter_by(category=selected_category)
         if search:
-            q=q.filter(db.or_(LibraryItem.title.ilike("%"+search+"%"),LibraryItem.category.ilike("%"+search+"%")))
-        return render_template("school_library.html",items=q.order_by(LibraryItem.created.desc(),LibraryItem.id.desc()).limit(200).all(),rooms=rooms,search=search,manage=current_user.role in staff)
+            q=q.filter(db.or_(LibraryItem.title.ilike("%"+search+"%"),LibraryItem.category.ilike("%"+search+"%"),LibraryItem.description.ilike("%"+search+"%")))
+        return render_template("school_library.html",items=q.order_by(LibraryItem.created.desc(),LibraryItem.id.desc()).limit(200).all(),rooms=rooms,search=search,manage=current_user.role in staff,categories=categories,selected_room=selected_room,selected_category=selected_category)
     @app.post("/library/publish")
     @roles_required(*staff)
     def publish_library():
