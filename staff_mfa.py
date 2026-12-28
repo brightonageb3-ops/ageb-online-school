@@ -163,14 +163,9 @@ def install_staff_mfa(app, db, User, roles_required):
                 db.session.rollback()
                 session.pop("staff_mfa_pending", None)
                 return redirect(url_for("login"))
-            # Keep a six-digit authenticator's guessing limit. After a cooldown,
-            # a password-verified administrator can use a high-entropy unused
-            # recovery code immediately; other roles retain the existing limit.
-            if not allowed and user.role != "admin":
-                db.session.rollback()
-                flash("Too many verification attempts. Wait up to 15 minutes and sign in again.", "warning")
-                session.pop("staff_mfa_pending", None)
-                return render_template("staff_mfa_login.html", blocked=True), 429
+            # Keep the six-digit guessing limit. Approved, active staff who
+            # have verified their password can immediately use a strong unused
+            # recovery code even after the authenticator cooldown.
             method = check_factor(row, request.form.get("code", ""), allow_authenticator=allowed)
             if method:
                 clear_rate(rate_key, rate_bucket)
@@ -185,7 +180,7 @@ def install_staff_mfa(app, db, User, roles_required):
                 return redirect(url_for("dashboard"))
             db.session.rollback()
             if not allowed:
-                flash("Too many authenticator attempts. As an administrator, you can sign in now using an unused recovery code, or wait up to 15 minutes for authenticator attempts to reset.", "warning")
+                flash("Too many authenticator attempts. You can sign in now using an unused recovery code, or wait up to 15 minutes for authenticator attempts to reset.", "warning")
                 return render_template("staff_mfa_login.html", blocked=False, recovery_only=True), 429
             flash("Invalid or already used code. Wait for a new code or use a recovery code.", "danger")
         return render_template("staff_mfa_login.html", blocked=False)
