@@ -110,7 +110,7 @@ def install(app, db, User, Classroom, roles_required):
         if current_user.is_authenticated and current_user.active and current_user.approved and request.endpoint not in ("password", "logout", "static"):
             if db.session.get(ResetRequired, current_user.id): return redirect(url_for("password"))
     @app.route("/account/password", methods=["GET", "POST"])
-    @roles_required(*all_roles)
+    @roles_required(*all_roles, "partner")
     def password():
         if request.method == "POST":
             old = field("current_password", 200)

@@ -13,7 +13,7 @@ from academic_planning import EAT
 import lesson_reminders as mail
 
 SITE = mail.SITE
-ROLES = ("admin", "teacher", "learner", "parent")
+ROLES = ("admin", "teacher", "learner", "parent", "partner")
 CODE_RE = re.compile(r"[A-Za-z0-9_-]{43}")
 KINDS = ("verify", "reset", "admit_verify", "registered", "admitted", "tuition", "attendance")
 

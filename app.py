@@ -232,8 +232,10 @@ def logout():
     return redirect(url_for("home"))
 
 @app.route("/dashboard")
-@roles_required("admin", "teacher", "learner", "parent")
+@roles_required("admin", "teacher", "learner", "parent", "partner")
 def dashboard():
+    if current_user.role == "partner":
+        return redirect(url_for("partner_portal"))
     summaries=app.extensions["ageb_dashboard_tuition"]() if current_user.role in ("learner","parent") else []
     return render_template("dashboard.html",tuition_summaries=summaries,upcoming=app.extensions["ageb_upcoming_lessons"]())
 
@@ -277,7 +279,7 @@ def classrooms():
 @app.route("/admin/users")
 @roles_required("admin")
 def admin_users():
-    users = User.query.order_by(User.approved.asc(), User.full_name.asc()).all()
+    users = User.query.filter(User.role != "partner").order_by(User.approved.asc(), User.full_name.asc()).all()
     return render_template("admin_users.html", users=users)
 
 @app.route("/admin/users/create", methods=["GET", "POST"])
@@ -317,6 +319,7 @@ def admin_create_user():
 @roles_required("admin")
 def approve_user(user_id):
     user = User.query.filter_by(id=user_id).populate_existing().with_for_update().first_or_404()
+    if user.role == "partner": abort(403, description="Manage partner accounts from School partnerships.")
     first_approval = not user.approved
     user.approved = True
     user.active = True
@@ -332,6 +335,7 @@ def approve_user(user_id):
 @roles_required("admin")
 def disable_user(user_id):
     user = User.query.filter_by(id=user_id).populate_existing().with_for_update().first_or_404()
+    if user.role == "partner": abort(403, description="Manage partner accounts from School partnerships.")
     if user.id == current_user.id:
         flash("You cannot disable your own administrator account.", "danger")
     else:
@@ -408,6 +412,8 @@ from parent_portal import install_parent_portal
 install_parent_portal(app, db, User, Classroom, roles_required)
 from communication_centre import install_communication_centre
 install_communication_centre(app, db, User, Classroom, roles_required)
+from school_partnerships import install_school_partnerships
+install_school_partnerships(app, db, User, roles_required)
 from staff_mfa import install_staff_mfa
 install_staff_mfa(app, db, User, roles_required)
 
@@ -418,11 +424,11 @@ def recovery_guide():
 
 @app.get("/robots.txt")
 def robots():
-    return Response("User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /dashboard\nDisallow: /classrooms\nDisallow: /assessment/\nDisallow: /reports\nDisallow: /timetable\nDisallow: /school-id\nDisallow: /library\nDisallow: /quiz\nDisallow: /timed-exams\nDisallow: /announcements\nDisallow: /parent-messages\nDisallow: /reminders\nDisallow: /jobs/\nDisallow: /account/email\nDisallow: /admission\nDisallow: /forgot-password\nDisallow: /reset-password\nDisallow: /certificates\nDisallow: /teachers/\nDisallow: /payroll\nDisallow: /learning-centre\nDisallow: /teaching/\nDisallow: /parent-overview\nDisallow: /notifications\nDisallow: /academic-questions\nSitemap: https://ageb-online-school.onrender.com/sitemap.xml\n", mimetype="text/plain")
+    return Response("User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /dashboard\nDisallow: /classrooms\nDisallow: /assessment/\nDisallow: /reports\nDisallow: /timetable\nDisallow: /school-id\nDisallow: /library\nDisallow: /quiz\nDisallow: /timed-exams\nDisallow: /announcements\nDisallow: /parent-messages\nDisallow: /reminders\nDisallow: /jobs/\nDisallow: /account/email\nDisallow: /admission\nDisallow: /forgot-password\nDisallow: /reset-password\nDisallow: /certificates\nDisallow: /teachers/\nDisallow: /payroll\nDisallow: /learning-centre\nDisallow: /teaching/\nDisallow: /parent-overview\nDisallow: /notifications\nDisallow: /academic-questions\nDisallow: /partners\nSitemap: https://ageb-online-school.onrender.com/sitemap.xml\n", mimetype="text/plain")
 
 @app.get("/sitemap.xml")
 def sitemap():
-    return Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://ageb-online-school.onrender.com/</loc></url><url><loc>https://ageb-online-school.onrender.com/courses</loc></url><url><loc>https://ageb-online-school.onrender.com/trial</loc></url></urlset>',mimetype="application/xml")
+    return Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://ageb-online-school.onrender.com/</loc></url><url><loc>https://ageb-online-school.onrender.com/courses</loc></url><url><loc>https://ageb-online-school.onrender.com/trial</loc></url><url><loc>https://ageb-online-school.onrender.com/school-partnerships</loc></url></urlset>',mimetype="application/xml")
 
 @app.after_request
 def protect_response(response):
@@ -430,7 +436,9 @@ def protect_response(response):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     response.headers["Content-Security-Policy"] = "default-src 'self'; style-src 'self'; img-src 'self' data:; script-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'"
-    if request.endpoint not in ("home","courses","trial_lesson","static","robots","sitemap","health"):
+    if request.endpoint == "partner_apply":
+        response.headers["Cache-Control"] = "no-store"
+    if request.endpoint not in ("home","courses","trial_lesson","static","robots","sitemap","health","partner_apply"):
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Robots-Tag"] = "noindex"
     return response

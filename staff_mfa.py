@@ -17,7 +17,7 @@ from flask import flash, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_user, logout_user
 from stage18 import utc_now
 
-STAFF = ("admin", "teacher")
+STAFF = ("admin", "teacher", "partner")
 PERIOD = 30
 SETUP_TTL = 600
 LOGIN_TTL = 300

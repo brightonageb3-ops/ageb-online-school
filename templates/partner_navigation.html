@@ -1,0 +1,7 @@
+<aside class="portal-sidebar">
+<div class="sidebar-account"><span class="account-initial" aria-hidden="true">{{ current_user.full_name[0]|upper }}</span><div><strong>{{ current_user.full_name }}</strong><small>Partner school portal</small></div></div>
+<button class="portal-nav-toggle" type="button" aria-controls="portal-navigation" aria-expanded="false" hidden>School navigation <span aria-hidden="true">▾</span></button>
+<nav id="portal-navigation" aria-label="Partner school navigation">
+<a href="{{ url_for('partner_portal') }}"{% if request.endpoint == 'partner_portal' %} aria-current="page" class="nav-active"{% endif %}>Partner school overview</a>
+<div class="nav-group"><h2>Account</h2><a href="{{ url_for('school_email_preferences') }}">Recovery email</a><a href="{{ url_for('staff_mfa_settings') }}">Two-factor security</a><a href="{{ url_for('password') }}">Change password</a></div>
+</nav></aside>
