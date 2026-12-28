@@ -1,0 +1,34 @@
+.study-heading{margin:1.1rem 0 1.4rem}
+.study-heading h1{margin:.2rem 0}
+.study-heading p{max-width:65ch}
+.study-note{border-left:4px solid #147254;background:#eff9f4;margin:1rem 0}
+.study-note p{margin:.5rem 0 0}
+.study-filter{display:flex;align-items:flex-end;gap:1rem;flex-wrap:wrap;margin:1rem 0}
+.study-filter label{flex:1;min-width:180px;margin:0}
+.study-section{margin:1.6rem 0}
+.study-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:1rem}
+.study-topic{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
+.study-topic h3{font-size:1.2rem;margin:.3rem 0}
+.study-topic p{margin:.35rem 0 1rem}
+.study-topic a{margin-top:auto}
+.study-subject{font-size:.88rem;font-weight:700;color:#146744}
+.study-rooms,.study-practice,.study-draft{margin-top:1.5rem}
+.study-room{display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:wrap;padding:.9rem 0;border-top:1px solid #dce5ed}
+.study-room p{margin:.25rem 0}
+.study-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.65rem;margin:.7rem 0}
+.study-overview{grid-template-columns:repeat(2,minmax(0,1fr));line-height:1.7}
+.study-example{border-top:4px solid #147254;background:#f5f9ff}
+.study-question{border:1px solid #dce5ed;border-radius:.65rem;padding:1.05rem;margin:1.2rem 0;min-width:0}
+.study-question legend{font-weight:700;padding:0 .4rem;max-width:100%;overflow-wrap:anywhere;color:#103b72}
+.study-option{display:flex;gap:.7rem;align-items:flex-start;min-height:44px;border:1px solid #dce5ed;padding:.7rem;border-radius:.5rem;margin:.5rem 0;cursor:pointer}
+.study-option input[type=radio]{width:auto;min-width:1.2rem;height:1.2rem;flex:0 0 auto;margin:.15rem 0}
+.study-option span{overflow-wrap:anywhere}
+.study-question details{margin-top:.7rem}
+.study-feedback,.study-result{padding:.85rem;border-radius:.5rem;margin-top:.7rem;overflow-wrap:anywhere}
+.study-feedback p,.study-result p{margin:.35rem 0 0}
+.study-result{background:#e9f3ff;border-left:4px solid #185ba4}
+.study-result strong{font-size:1.3rem}
+.study-correct{background:#e9f8ef;color:#125436}
+.study-retry{background:#fdf4db;color:#694600}
+.study-draft textarea{resize:vertical}
+@media(max-width:720px){.study-overview{grid-template-columns:1fr}.study-actions .button{flex:1 1 auto}.study-question{padding:.75rem}}

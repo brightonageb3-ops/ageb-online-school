@@ -2,6 +2,7 @@
 <p><a href="{{ url_for('dashboard') }}">← Dashboard</a></p>
 <h1>Learning centre</h1><p>Build confidence between live lessons with revision and teacher-approved materials.</p>
 <div class="grid stage18-grid">
+<article class="tile"><h2>Study assistant</h2><p>Explore introductory topics, worked examples, hints and instant practice feedback. Teacher-reviewed AI guides are available when staff publish them.</p><a class="button" href="{{ url_for('study_assistant') }}">Open study assistant</a></article>
 <article class="tile"><h2>School library</h2><p>Find notes, authorised textbooks and past papers by title or subject. Download approved PDFs for offline reading.</p><a class="button secondary" href="{{ url_for('school_library') }}">Open library</a></article>
 <article class="tile"><h2>Classroom learning</h2><p>Find your teacher's notes, assignments, recordings and live lessons.</p><a class="button secondary" href="{{ url_for('classrooms') }}">Open classrooms</a></article>
 {% if current_user.role in ['admin','teacher'] %}<article class="tile"><h2>Teaching assistant</h2><p>Prepare lesson outlines, activities and revision drafts. Staff review every draft before teaching.</p><a class="button" href="{{ url_for('teaching_assistant') }}">Prepare a lesson</a></article>{% endif %}

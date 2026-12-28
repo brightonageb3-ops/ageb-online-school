@@ -398,6 +398,8 @@ from admission_assistant import install_admission_assistant
 install_admission_assistant(app, db, User, roles_required)
 from stage18 import install_stage18
 install_stage18(app, db, User, Classroom, roles_required)
+from study_assistant import install_study_assistant
+install_study_assistant(app, db, User, Classroom, roles_required)
 from staff_mfa import install_staff_mfa
 install_staff_mfa(app, db, User, roles_required)
 
