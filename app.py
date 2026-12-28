@@ -418,6 +418,8 @@ from teacher_coordination import install_teacher_coordination
 install_teacher_coordination(app, db, User, Classroom, roles_required)
 from lesson_delivery import install_lesson_delivery
 install_lesson_delivery(app, db, User, Classroom, roles_required)
+from curriculum_planning import install_curriculum_planning
+install_curriculum_planning(app, db, User, Classroom, roles_required)
 from staff_mfa import install_staff_mfa
 install_staff_mfa(app, db, User, roles_required)
 
