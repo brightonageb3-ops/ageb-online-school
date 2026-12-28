@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block title %}Question bank | AGEB{% endblock %}{% block content %}
+<div class="exam-page">
+<a href="{{ url_for('classroom',rid=room.id) }}">← {{ room.name }}</a>
+<header class="exam-heading"><div><h1>Question bank</h1><p>Private objective questions for {{ room.name }}. Only administrators and the assigned teacher can manage this bank.</p></div><a class="button" href="{{ url_for('create_timed_exam',rid=room.id) }}">Create timed examination</a></header>
+<div class="exam-columns">
+<section class="tile exam-panel"><h2>Add a question</h2><form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Question<textarea name="prompt" maxlength="1000" rows="3" required></textarea></label>{% for c in 'ABCD' %}<label>Option {{ c }}<input name="option_{{ c|lower }}" maxlength="400" required></label>{% endfor %}<label>Correct answer<select name="correct" required><option value="">Select the answer</option>{% for c in 'ABCD' %}<option>{{ c }}</option>{% endfor %}</select></label><button class="button" type="submit">Save question</button></form></section>
+<section class="tile exam-panel"><div class="exam-heading"><h2>Active questions</h2><p>{{ rows|length }} / 200</p></div>
+{% for q in rows %}<article class="exam-bank-item"><h3>{{ q.prompt }}</h3><ol class="exam-options" type="A">{% for key,option in q.options %}<li>{{ option }}{% if key==q.correct %} <strong class="exam-correct">Correct</strong>{% endif %}</li>{% endfor %}</ol><form method="post" action="{{ url_for('archive_bank_question',rid=room.id,qid=q.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="button secondary">Archive question</button></form></article>{% else %}<p>No questions yet. Add questions to prepare an examination.</p>{% endfor %}
+<p class="muted">Archive and add a replacement to revise a question. Copies already used in an examination do not change.</p></section></div></div>
+{% endblock %}
