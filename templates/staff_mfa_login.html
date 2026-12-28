@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% block title %}Verify sign-in | AGEB{% endblock %}
 {% block content %}<section class="form-card"><h1>Verify your sign-in</h1>
-{% if not blocked %}<p>Enter the six-digit code from your authenticator app, or one of your unused recovery codes.</p>
+{% if not blocked %}{% if recovery_only %}<p>Enter one of your unused recovery codes to sign in now.</p>{% else %}<p>Enter the six-digit code from your authenticator app, or one of your unused recovery codes.</p>{% endif %}
 <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <label>Authenticator or recovery code<input name="code" required maxlength="80" autocomplete="one-time-code" autocapitalize="none" spellcheck="false"></label><button class="button">Verify and sign in</button></form>{% endif %}
 <p><a href="{{ url_for('login') }}">Back to sign in</a></p><p>Never share your authenticator or recovery codes.</p></section>{% endblock %}
