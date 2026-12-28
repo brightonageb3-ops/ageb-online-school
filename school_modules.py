@@ -323,11 +323,11 @@ def install(app, db, User, Classroom, roles_required):
     def reports():
         role=current_user.role
         if role=="admin": learners=people("learner")
-        elif role=="parent": learners=[x.learner for x in ParentLink.query.filter_by(parent_id=current_user.id).all() if x.learner.active]
+        elif role=="parent": learners=[x.learner for x in ParentLink.query.filter_by(parent_id=current_user.id).all() if x.learner.active and x.learner.approved and x.learner.role=="learner"]
         elif role=="learner": learners=[current_user]
         else:
             rid=[r.id for r in Classroom.query.filter_by(created_by_id=current_user.id).all()]
-            learners=User.query.join(Enrollment,Enrollment.learner_id==User.id).filter(Enrollment.room_id.in_(rid),User.active==True).distinct().all()
+            learners=User.query.join(Enrollment,Enrollment.learner_id==User.id).filter(Enrollment.room_id.in_(rid),User.active.is_(True),User.approved.is_(True),User.role=="learner").distinct().all()
         return render_template("reports.html",learners=learners)
     @app.get("/reports/<int:uid>")
     @roles_required(*all_roles)
@@ -339,8 +339,11 @@ def install(app, db, User, Classroom, roles_required):
         s=Submission.query.filter_by(learner_id=uid)
         a=Attendance.query.filter_by(learner_id=uid)
         if role=="teacher":
-            ids=[r.id for r in Classroom.query.filter_by(created_by_id=current_user.id).all()]
-            if not Enrollment.query.filter(Enrollment.room_id.in_(ids), Enrollment.learner_id==uid).first(): abort(403)
+            # Limit the original record view to the same current enrolled rooms as
+            # the printable report and the performance dashboard.
+            ids=[r.id for r in Classroom.query.join(Enrollment,Enrollment.room_id==Classroom.id).filter(
+                Classroom.created_by_id==current_user.id,Enrollment.learner_id==uid).all()]
+            if not ids: abort(403)
             s=s.join(Assessment).filter(Assessment.room_id.in_(ids))
             a=a.filter(Attendance.room_id.in_(ids))
         fees=Fee.query.filter_by(learner_id=uid).all() if role!="teacher" else []
