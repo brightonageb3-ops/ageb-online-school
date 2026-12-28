@@ -27,7 +27,7 @@
     <div class="parent-metric-grid">
       <article class="parent-metric"><h3>Released marks</h3><strong>{{ show_percent(progress.marks.percent) }}</strong>
         <p>{% if progress.marks.percent is not none %}{{ progress.marks.earned }}/{{ progress.marks.possible }} marks · {{ progress.marks.marked }} assessed{% else %}No valid marks released{% endif %}</p>
-        <small>{{ progress.marks.pending }} awaiting marking{% if progress.marks.invalid %} · {{ progress.marks.invalid }} need correction{% endif %}</small>
+        <small>{{ progress.marks.pending }} awaiting marking or release{% if progress.marks.invalid %} · {{ progress.marks.invalid }} need correction{% endif %}</small>
       </article>
       <article class="parent-metric"><h3>Daily attendance</h3><strong>{{ show_percent(progress.daily_rate) }}</strong>
         <p>{{ progress.daily.get('Present',0) }} present · {{ progress.daily.get('Absent',0) }} absent</p><small>{{ progress.daily.get('Excused',0) }} excused · confirmed records only</small>
@@ -60,7 +60,7 @@
       <article class="parent-panel">
         <h3>Assessment dates · next 14 days</h3>
         {% for a in deadlines %}
-        <div class="parent-event"><span class="parent-date"><b>{{ a.due.strftime('%d') }}</b>{{ a.due.strftime('%b') }}</span><span><strong>{{ a.title }}</strong><small>{{ a.kind }} · {{ a.room_name }}</small><small>{% if a.submission_id is none %}No recorded submission{% elif a.mark is none %}Submitted · awaiting marking{% else %}Marked{% endif %}</small></span></div>
+        <div class="parent-event"><span class="parent-date"><b>{{ a.due.strftime('%d') }}</b>{{ a.due.strftime('%b') }}</span><span><strong>{{ a.title }}</strong><small>{{ a.kind }} · {{ a.room_name }}</small><small>{% if a.submission_id is none %}No recorded submission{% elif a.mark is none %}Submitted · awaiting marking or release{% else %}Marked{% endif %}</small></span></div>
         {% else %}<p class="parent-empty">No assessment dates in this period.</p>{% endfor %}
         <p class="parent-note">Dates are from current classroom enrollments. A missing submission does not prove that work was assigned to this learner. Exam questions and notes remain in the learner's classroom.</p>
       </article>
