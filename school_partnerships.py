@@ -165,7 +165,8 @@ def install_school_partnerships(app, db, User, roles_required):
         if current_user.role == "admin":
             return lesson, None
         member = membership()
-        if (lesson.archived or not db.session.get(PartnerGrant, (lid, member.school_id))
+        allowed = app.extensions.get("ageb_specialist_lesson_allowed", lambda lid: True)
+        if (lesson.archived or not allowed(lid) or not db.session.get(PartnerGrant, (lid, member.school_id))
                 or (member.role in ("learner", "teacher") and lesson.grade not in ("all", member.grade))):
             abort(404)
         return lesson, member
@@ -378,6 +379,8 @@ def install_school_partnerships(app, db, User, roles_required):
     def partner_portal():
         member = membership()
         lessons = lessons_for(member).order_by(PartnerLesson.starts.desc()).limit(100).all()
+        allowed = app.extensions.get("ageb_specialist_lesson_allowed", lambda lid: True)
+        lessons = [lesson for lesson in lessons if allowed(lesson.id)]
         progress = {row.lesson_id: row for row in PartnerProgress.query.filter_by(user_id=current_user.id).all()}
         return render_template("partner_portal.html", member=member, lessons=lessons, progress=progress,
                                grades=CLASS_NAMES, now=now())
@@ -446,6 +449,8 @@ def install_school_partnerships(app, db, User, roles_required):
     @roles_required("admin")
     def partner_lesson_access(lid):
         lesson = PartnerLesson.query.filter_by(id=lid).populate_existing().with_for_update().first_or_404()
+        if app.extensions.get("ageb_specialist_is_coordinated", lambda lid: False)(lid):
+            abort(400, description="Manage this specialist lesson through Teacher coordination.")
         action = request.form.get("action")
         if request.form.get("confirm") != "yes":
             abort(400, description="Confirm the change to lesson access.")
@@ -485,7 +490,7 @@ def install_school_partnerships(app, db, User, roles_required):
             school_options = PartnerSchool.query.filter_by(status="approved").order_by(PartnerSchool.name).all()
         return render_template("partner_lesson.html", lesson=lesson, member=member, prompts=prompts,
                                progress=progress, grants=grants, school_options=school_options,
-                               grades=CLASS_NAMES, joining=bool(lesson.meeting_url and not lesson.archived and
+                               grades=CLASS_NAMES, coordinated=app.extensions.get("ageb_specialist_is_coordinated", lambda lid: False)(lid), joining=bool(lesson.meeting_url and not lesson.archived and
                                                                lesson.starts-timedelta(minutes=10) <= now() < lesson.ends))
 
     @app.get("/partners/lessons/<int:lid>/download")
