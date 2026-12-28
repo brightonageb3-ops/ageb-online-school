@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% block title %}Study assistant | AGEB{% endblock %}{% block content %}
+<link rel="stylesheet" href="{{ url_for('static',filename='css/study-assistant.css') }}">
+<a href="{{ url_for('learning_centre') }}">← Learning centre</a>
+<div class="study-heading"><div><h1>Study assistant</h1><p>Choose an introductory topic. Learn at your pace, try a worked example and check your understanding.</p></div></div>
+<section class="tile study-note"><strong>Free guided practice</strong><p>These built-in lessons work without an AI subscription. They do not record marks or send learner information to AI services. Additional AI-assisted material is reviewed by your teacher before publication.</p></section>
+<form method="get" class="tile study-filter"><label for="study-level">Programme or level<select id="study-level" name="level"><option value="">All programmes</option>{% for level in levels %}<option value="{{ level }}" {% if selected==level %}selected{% endif %}>{{ level }}</option>{% endfor %}</select></label><button class="button" type="submit">Show topics</button></form>
+{% for level, entries in groups %}
+<section class="study-section" aria-label="{{ level }} topics"><h2>{{ level }}</h2><div class="study-grid">
+{% for slug, topic in entries %}<article class="tile study-topic"><p class="study-subject">{{ topic.subject }}</p><h3>{{ topic.title }}</h3><p>Explanation · worked example · {{ topic.questions|length }} practice questions</p><a class="button secondary" href="{{ url_for('study_topic',slug=slug) }}">Start practice</a></article>{% endfor %}
+</div></section>{% endfor %}
+<section class="tile study-rooms"><h2>Teacher-reviewed study guides</h2><p>Open a classroom's revision cards for extra explanations published by your teacher.</p>
+{% for room in rooms %}<article class="study-room"><div><strong>{{ room.name }}</strong><p class="muted">{{ room.level }} · {{ room.subject }}</p></div><div class="study-actions"><a class="button secondary" href="{{ url_for('revision_cards',rid=room.id) }}">Study guides</a>{% if current_user.role in ['admin','teacher'] %}<a class="button" href="{{ url_for('study_guide',rid=room.id) }}">Prepare guide</a>{% endif %}</div></article>{% else %}<p class="muted">No classrooms are available to your account yet.</p>{% endfor %}
+</section>
+{% endblock %}
