@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Report card | AGEB{% endblock %}
 {% block content %}
-<p class="no-print"><a href="{{ url_for('report',uid=learner.id) }}">← Academic records</a></p>
+<p class="no-print"><a href="{{ url_for('report',uid=learner.id) }}">← Academic records</a> · <a href="{{ url_for('academic_progress',uid=learner.id,start=start.isoformat(),end=end.isoformat()) }}">Performance dashboard</a></p>
 <div class="heading-row no-print"><div><h1>Report card</h1><p>Choose a reporting period and print or save the report as a PDF.</p></div><button class="button" id="print-card" type="button">Print / Save PDF</button></div>
 <form method="get" class="tile schedule-filter no-print"><label>Start date<input name="start" type="date" value="{{ start }}" required></label><label>End date<input name="end" type="date" value="{{ end }}" required></label><button class="button secondary">Generate report</button></form>
 <article class="report-paper">
