@@ -193,11 +193,16 @@ def login():
             flash("The email or password is incorrect.", "danger")
             return render_template("login.html"),400
         allowed, attempt_key, attempt_period = app.extensions["ageb_login_attempt"](email)
-        if not allowed:
-            flash("Too many sign-in attempts. Wait up to 15 minutes and try again.", "warning")
-            return render_template("login.html"),429
         user = User.query.filter_by(email=email).first()
-        if user and user.active and user.approved and user.check_password(password):
+        # A valid administrator must not be locked out by earlier failed requests.
+        # Only existing active, approved admins can pass the cooldown, and only
+        # with their correct password. Enrolled staff still complete MFA below.
+        admin_access = bool(user and user.role == "admin" and user.active and user.approved)
+        password_valid = bool(user and (allowed or admin_access) and user.check_password(password))
+        if not allowed and not (admin_access and password_valid):
+            flash("Too many sign-in attempts. Administrators with correct credentials can sign in immediately. Other accounts should wait up to 15 minutes.", "warning")
+            return render_template("login.html"),429
+        if user and user.active and user.approved and password_valid:
             app.extensions["ageb_login_clear"](attempt_key,attempt_period)
             if app.extensions["ageb_mfa_begin_login"](user):
                 return redirect(url_for("staff_mfa_login"))
@@ -205,13 +210,13 @@ def login():
             login_user(user)
             flash("Welcome back, " + user.full_name + ".", "success")
             return redirect(url_for("dashboard"))
-        if user and app.extensions["ageb_admission_session"](user) and user.check_password(password):
+        if user and app.extensions["ageb_admission_session"](user) and password_valid:
             app.extensions["ageb_login_clear"](attempt_key,attempt_period)
             app.extensions["ageb_mfa_clear"]()
             login_user(user)
             flash("Complete your admission requirements before accessing lessons.", "info")
             return redirect(url_for("admission_portal"))
-        if user and (not user.approved or not user.active) and user.check_password(password):
+        if user and (not user.approved or not user.active) and password_valid:
             flash("Your account is not yet approved or is disabled. Please contact AGEB administration.", "warning")
         else:
             flash("The email or password is incorrect.", "danger")
