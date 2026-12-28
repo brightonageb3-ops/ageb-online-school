@@ -104,6 +104,20 @@ def install_academic_progress(app, db, User, Classroom, roles_required):
             ).group_by(LiveAttendance.status))
         return daily, live
 
+    def parent_snapshot(uid, start, end):
+        # Same access and valid-mark calculations as the full progress report.
+        if current_user.role != "parent":
+            abort(403)
+        _, rooms = authorized_learner(uid)
+        ids = rooms.with_entities(Classroom.id).statement
+        result = stats(marks_query(start, end).filter(
+            Submission.learner_id == uid, Assessment.room_id.in_(ids)).one())
+        daily, live = attendance(uid, ids, start, end)
+        return dict(marks=result, daily=daily, live=live,
+                    daily_rate=attendance_rate(daily), live_rate=attendance_rate(live))
+
+    app.extensions["ageb_parent_progress_snapshot"] = parent_snapshot
+
     @app.get("/reports/<int:uid>/progress")
     @roles_required(*ROLES)
     def academic_progress(uid):

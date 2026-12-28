@@ -1,6 +1,102 @@
-{% extends "base.html" %}{% block title %}Parent overview | AGEB{% endblock %}{% block content %}
-<a href="{{ url_for('dashboard') }}">← Dashboard</a><h1>My children's progress</h1><p>Only active, approved learners linked to your parent account are shown.</p>
-<div class="grid stage18-grid">{% for row in rows %}<article class="tile"><p class="eyebrow">{{ row.grade }}</p><h2>{{ row.kid.full_name }}</h2><dl class="stage18-kv"><dt>Total billed</dt><dd>UGX {{ "{:,}".format(row.billed) }}</dd><dt>Recorded paid</dt><dd>UGX {{ "{:,}".format(row.paid) }}</dd><dt>Outstanding</dt><dd>UGX {{ "{:,}".format(row.balance) }}</dd></dl><div class="stage18-controls"><a class="button" href="{{ url_for('academic_progress',uid=row.kid.id) }}">Academic performance</a><a class="button secondary" href="{{ url_for('report_card',uid=row.kid.id) }}">Report card</a><a class="button secondary" href="{{ url_for('report',uid=row.kid.id) }}">Attendance &amp; marks</a></div></article>{% else %}<p>No approved learners are linked to your account. Ask the school administrator for assistance.</p>{% endfor %}</div>
-<section class="tile stage18-space"><h2>Upcoming lessons</h2><ul>{% for s in upcoming %}<li>{{ s.day }} · {{ s.start_time.strftime('%H:%M') }}–{{ s.end_time.strftime('%H:%M') }} EAT — {{ s.title }} ({{ s.room.name }})</li>{% else %}<li>No upcoming lessons are scheduled.</li>{% endfor %}</ul><a class="button secondary" href="{{ url_for('timetable') }}">Timetable</a></section>
-<div class="grid stage18-grid"><a class="tile" href="{{ url_for('parent_messages') }}"><h2>Messages</h2><p>Communicate privately with teachers.</p></a><a class="tile" href="{{ url_for('announcements') }}"><h2>Announcements</h2><p>Read school notices.</p></a><a class="tile" href="{{ url_for('tuition_payments') }}"><h2>Tuition and receipts</h2><p>Review bills, confirmations and payment options.</p></a></div>
+{% extends "base.html" %}
+{% from "progress_macros.html" import show_percent %}
+{% block title %}Parent portal | AGEB{% endblock %}
+{% block content %}
+<div class="parent-portal">
+  <header class="parent-hero">
+    <div><p class="parent-eyebrow">AGEB ONLINE SCHOOL</p><h1>Parent portal</h1><p>Stay connected to your children's learning.</p></div>
+    <a class="button secondary" href="{{ url_for('reminders') }}">Email lesson reminders: {{ 'On' if lesson_reminder_enabled else 'Off' }}</a>
+  </header>
+  {% if child %}
+  <section class="parent-selector tile">
+    <div class="parent-child">
+      <span class="parent-avatar" aria-hidden="true">{{ child.full_name[0]|upper }}</span>
+      <div><h2>{{ child.full_name }}</h2><p>{{ grade }}{% if grade=='Not confirmed' %} · Ask the school to confirm the class{% endif %}</p></div>
+    </div>
+    <form method="get" action="{{ url_for('parent_overview') }}" class="parent-switch">
+      <label for="parent-learner">Choose learner<select id="parent-learner" name="child">{% for kid in children %}<option value="{{ kid.id }}"{% if kid.id==child.id %} selected{% endif %}>{{ kid.full_name }}</option>{% endfor %}</select></label>
+      <button class="button" type="submit">View learner</button>
+    </form>
+  </section>
+  <nav class="parent-jumps" aria-label="Learner overview sections">
+    <a href="#parent-academic">Academic progress</a><a href="#parent-lessons">Lessons</a><a href="#parent-fees">Tuition</a><a href="#parent-communication">Communication</a>
+  </nav>
+
+  <section id="parent-academic" aria-labelledby="parent-academic-heading" class="parent-section">
+    <div class="parent-section-head"><div><h2 id="parent-academic-heading">Academic progress</h2><p>{{ start.strftime('%d %b %Y') }} – {{ today.strftime('%d %b %Y') }} · Last 90 days</p></div><a href="{{ url_for('academic_progress',uid=child.id,start=start.isoformat(),end=today.isoformat()) }}">View detailed performance →</a></div>
+    <div class="parent-metric-grid">
+      <article class="parent-metric"><h3>Released marks</h3><strong>{{ show_percent(progress.marks.percent) }}</strong>
+        <p>{% if progress.marks.percent is not none %}{{ progress.marks.earned }}/{{ progress.marks.possible }} marks · {{ progress.marks.marked }} assessed{% else %}No valid marks released{% endif %}</p>
+        <small>{{ progress.marks.pending }} awaiting marking{% if progress.marks.invalid %} · {{ progress.marks.invalid }} need correction{% endif %}</small>
+      </article>
+      <article class="parent-metric"><h3>Daily attendance</h3><strong>{{ show_percent(progress.daily_rate) }}</strong>
+        <p>{{ progress.daily.get('Present',0) }} present · {{ progress.daily.get('Absent',0) }} absent</p><small>{{ progress.daily.get('Excused',0) }} excused · confirmed records only</small>
+      </article>
+      <article class="parent-metric"><h3>Live lesson attendance</h3><strong>{{ show_percent(progress.live_rate) }}</strong>
+        <p>{{ progress.live.get('Present',0) }} present · {{ progress.live.get('Absent',0) }} absent</p><small>{{ progress.live.get('Pending',0) }} pending · {{ progress.live.get('Excused',0) }} excused</small>
+      </article>
+      <article class="parent-metric"><h3>Tuition paid</h3><strong>{{ show_percent(tuition.percent) }}</strong>
+        <p>UGX {{ "{:,}".format(tuition.balance) }} outstanding</p><small>{% if tuition.count %}All recorded bills · confirmed funds{% else %}No tuition billed yet{% endif %}</small>
+      </article>
+    </div>
+    <p class="muted parent-note">Attendance rates exclude pending and excused entries. A dash means there is no qualifying data.</p>
+    <div class="parent-actions"><a class="button secondary" href="{{ url_for('report_card',uid=child.id,start=start.isoformat(),end=today.isoformat()) }}">Printable report card</a><a class="button secondary" href="{{ url_for('report',uid=child.id) }}">Marks &amp; attendance records</a></div>
+  </section>
+
+  <section id="parent-lessons" aria-labelledby="parent-lessons-heading" class="parent-section">
+    <div class="parent-section-head"><div><h2 id="parent-lessons-heading">Lessons and assessments</h2><p>Published periods in Uganda time (EAT).</p></div><a href="{{ url_for('timetable',child=child.id) }}">Child's full timetable →</a></div>
+    <div class="parent-two">
+      <article class="parent-panel">
+        <h3>Next lessons</h3>
+        {% for s in upcoming %}
+        <a class="parent-event" href="{{ url_for('timetable',child=child.id,week=s.day.isoformat(),room=s.room_id) }}">
+          <span class="parent-date"><b>{{ s.day.strftime('%d') }}</b>{{ s.day.strftime('%b') }}</span>
+          <span><strong>{{ s.title }}</strong><small>{{ s.day.strftime('%A') }} · {{ s.start_time.strftime('%H:%M') }}–{{ s.end_time.strftime('%H:%M') }} EAT</small><small>{{ s.room.name }} · {{ s.room.subject }}</small></span>
+          <span class="parent-arrow" aria-hidden="true">→</span>
+        </a>
+        {% else %}<p class="parent-empty">No upcoming lessons on this learner's timetable.</p>{% endfor %}
+        {% if cancelled %}<div class="parent-cancellations"><h4>Cancelled periods · next 7 days</h4>{% for s in cancelled %}<p><strong>{{ s.title }}</strong> — {{ s.day.strftime('%d %b') }}, {{ s.start_time.strftime('%H:%M') }} EAT <span class="parent-tag">Cancelled</span></p>{% endfor %}</div>{% endif %}
+      </article>
+      <article class="parent-panel">
+        <h3>Assessment dates · next 14 days</h3>
+        {% for a in deadlines %}
+        <div class="parent-event"><span class="parent-date"><b>{{ a.due.strftime('%d') }}</b>{{ a.due.strftime('%b') }}</span><span><strong>{{ a.title }}</strong><small>{{ a.kind }} · {{ a.room_name }}</small><small>{% if a.submission_id is none %}No recorded submission{% elif a.mark is none %}Submitted · awaiting marking{% else %}Marked{% endif %}</small></span></div>
+        {% else %}<p class="parent-empty">No assessment dates in this period.</p>{% endfor %}
+        <p class="parent-note">Dates are from current classroom enrollments. A missing submission does not prove that work was assigned to this learner. Exam questions and notes remain in the learner's classroom.</p>
+      </article>
+    </div>
+  </section>
+
+  <section id="parent-fees" aria-labelledby="parent-fees-heading" class="parent-section">
+    <div class="parent-section-head"><div><h2 id="parent-fees-heading">Tuition and receipts</h2><p>All recorded billing periods for {{ child.full_name }}.</p></div><a href="{{ url_for('tuition_payments',child=child.id) }}">Payments &amp; receipts →</a></div>
+    <article class="parent-panel">
+      <div class="parent-fee-grid">
+        <div><small>Total billed</small><strong>UGX {{ "{:,}".format(tuition.billed) }}</strong></div><div><small>Confirmed paid</small><strong>UGX {{ "{:,}".format(tuition.paid) }}</strong></div><div><small>Outstanding bills</small><strong>UGX {{ "{:,}".format(tuition.balance) }}</strong></div>
+      </div>
+      {% if tuition.percent is not none %}<progress class="parent-fee-progress" max="100" value="{{ tuition.percent }}" aria-label="{{ show_percent(tuition.percent) }} of recorded tuition paid"></progress>{% endif %}
+      {% if recent_bills %}<h3>Recent bills</h3><div class="table-wrap"><table><thead><tr><th scope="col">Period</th><th scope="col">Paid</th><th scope="col">Balance</th></tr></thead><tbody>{% for bill in recent_bills %}<tr><td>{{ bill.term }}</td><td>UGX {{ "{:,}".format(bill.paid) }}</td><td>UGX {{ "{:,}".format(bill.balance) }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p class="parent-empty">No billing records yet.</p>{% endif %}
+      <p class="parent-note">Pending claims do not reduce the balance. Payments and corrections still follow the school's existing verification process.</p>
+      <div class="parent-actions"><a class="button" href="{{ url_for('tuition_payments',child=child.id) }}">Choose payment method</a></div>
+    </article>
+  </section>
+
+  <section id="parent-communication" aria-labelledby="parent-communication-heading" class="parent-section">
+    <div class="parent-section-head"><div><h2 id="parent-communication-heading">School communication</h2><p>Notices and private conversations associated with this learner.</p></div></div>
+    <div class="parent-two">
+      <article class="parent-panel">
+        <div class="parent-panel-heading"><h3>Announcements</h3><a href="{{ url_for('announcements',child=child.id) }}">View all →</a></div>
+        {% for notice in notices %}<div class="parent-notice"><strong>{{ notice.title }}</strong><small>{{ notice.created|eat_stamp }} EAT · {{ notice.room.name if notice.room else 'School-wide' }}</small><p>{{ notice.body|truncate(140, true) }}</p></div>{% else %}<p class="parent-empty">No current notices.</p>{% endfor %}
+      </article>
+      <article class="parent-panel">
+        <div class="parent-panel-heading"><h3>Parent–teacher messages</h3><a href="{{ url_for('parent_messages',child=child.id) }}">View all →</a></div>
+        {% for thread in conversations %}<a class="parent-thread" href="{{ url_for('parent_thread',tid=thread.id) }}"><strong>{{ thread.room.name }}</strong><small>Updated {{ thread.updated|eat_stamp }} EAT</small><span>Open conversation →</span></a>{% else %}<p class="parent-empty">No private conversations yet.</p>{% endfor %}
+        <a class="button secondary" href="{{ url_for('parent_messages',child=child.id) }}">Message a teacher</a>
+        <p class="parent-note">School administrators can review school conversations.</p>
+      </article>
+    </div>
+  </section>
+  {% else %}
+  <section class="parent-panel parent-no-child"><h2>No linked learners yet</h2><p>Ask the school administrator to link your parent account to each approved, active learner in your care. Records will appear here after the link is confirmed.</p><a class="button" href="https://wa.me/256769793990">Contact school on WhatsApp</a> <a class="button secondary" href="{{ url_for('announcements') }}">School announcements</a></section>
+  {% endif %}
+</div>
 {% endblock %}

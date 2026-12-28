@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from course_catalog import CHOICES, COURSES, DEPARTMENTS, MONTHLY_TUITION
 from class_routing import CLASS_GROUPS, valid_class
 from tuition_progress import payment_percent, summarize
+from parent_scope import selected_child
 
 METHODS={"mtn":"MTN Mobile Money","airtel":"Airtel Money","bank":"Bank transfer"}
 
@@ -82,7 +83,7 @@ def install_expanded(app,db,User,roles_required):
     def permitted_fee(fee):
         if current_user.role=="admin": return True
         if current_user.role=="learner": return fee.learner_id==current_user.id and app.extensions["ageb_admission_bill_allowed"](current_user,fee)
-        if current_user.role=="parent": return fee.learner.active and fee.learner.approved and db.session.get(ParentLink,(current_user.id,fee.learner_id)) is not None
+        if current_user.role=="parent": return fee.learner.role=="learner" and fee.learner.active and fee.learner.approved and db.session.get(ParentLink,(current_user.id,fee.learner_id)) is not None
         return False
     def allowed_learners():
         if current_user.role=="learner": return [current_user]
@@ -97,12 +98,13 @@ def install_expanded(app,db,User,roles_required):
     @app.route("/tuition/payments",methods=["GET","POST"])
     @roles_required("learner","parent")
     def tuition_payments():
+        children, child = selected_child(User, ParentLink)
         methods=PaymentMethod.query.filter_by(enabled=True).all()
         if request.method=="POST":
             try: fee_id=int(request.form.get("fee_id",""));amount=int(request.form.get("amount",""))
             except ValueError: abort(400,description="Enter a valid bill and payment amount.")
             fee=Fee.query.filter_by(id=fee_id).with_for_update().first_or_404()
-            if not permitted_fee(fee): abort(403)
+            if not permitted_fee(fee) or (child and fee.learner_id != child.id): abort(403)
             OnlinePayment=models.get("OnlinePayment")
             if OnlinePayment and OnlinePayment.query.filter_by(fee_id=fee.id).filter(OnlinePayment.status.in_(["Initiating","Pending","Needs review"])).first(): abort(400,description="An unresolved online checkout exists for this bill.")
             method=request.form.get("method","")
@@ -115,8 +117,10 @@ def install_expanded(app,db,User,roles_required):
             try: db.session.commit()
             except IntegrityError: db.session.rollback();abort(400,description="Reference already submitted.")
             flash("Reference submitted. No payment has been verified yet.","success")
-            return redirect(url_for("tuition_payments"))
+            return redirect(url_for("tuition_payments", child=child.id if child else None))
         bills=allowed_fees()
+        if child:
+            bills=[b for b in bills if b.learner_id == child.id]
         claims=PaymentClaim.query.filter(PaymentClaim.fee_id.in_([f.id for f in bills])).order_by(PaymentClaim.id.desc()).all()
         OnlinePayment=models.get("OnlinePayment")
         payments=OnlinePayment.query.filter(OnlinePayment.fee_id.in_([f.id for f in bills])).order_by(OnlinePayment.id.desc()).all() if OnlinePayment else []
@@ -125,7 +129,8 @@ def install_expanded(app,db,User,roles_required):
         if selected not in ("","manual","automatic"): abort(400,description="Choose manual or automatic payment.")
         outstanding=any(f.amount>f.paid for f in bills)
         return render_template("payments.html",bills=bills,claims=claims,methods=methods,payments=payments,
-                               summaries=summarize(allowed_learners(),bills),selected=selected,
+                               summaries=summarize([child] if child else allowed_learners(),bills),selected=selected,
+                               children=children,child=child,
                                has_outstanding=outstanding,auto_available=gateway_enabled() and (current_user.approved or gateway_mode()=="live"))
     @app.route("/admin/payment-methods",methods=["GET","POST"])
     @roles_required("admin")

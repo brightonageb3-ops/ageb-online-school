@@ -158,4 +158,5 @@ def install_class_routing(app, db, User, Classroom, roles_required):
 
     app.extensions["ageb_class_routing"] = dict(profile=profile,requested=set_requested,confirmed=set_confirmed,
         confirm_registration=confirm_registration,tag_room=tag_room,room_grade=room_grade,
-        eligible_learners=learner_ids_for_room,allowed_schedule_rooms=allowed_schedule_rooms)
+        eligible_learners=learner_ids_for_room,allowed_schedule_rooms=allowed_schedule_rooms,
+        rooms_for_learner_ids=rooms_for_learner_ids)

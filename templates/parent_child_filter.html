@@ -1,0 +1,11 @@
+{% if current_user.role=='parent' %}
+<section class="tile parent-context">
+ <form method="get" action="{{ url_for(request.endpoint) }}" class="parent-switch">
+  {% if request.endpoint=='timetable' and dates is defined %}<input type="hidden" name="week" value="{{ dates[0].isoformat() }}">{% endif %}
+  {% if request.endpoint=='tuition_payments' and selected %}<input type="hidden" name="method" value="{{ selected }}">{% endif %}
+  <label for="parent-child-filter">Learner<select id="parent-child-filter" name="child"><option value="">All linked learners</option>{% for kid in children %}<option value="{{ kid.id }}"{% if child and child.id==kid.id %} selected{% endif %}>{{ kid.full_name }}</option>{% endfor %}</select></label>
+  <button type="submit" class="button secondary">Show learner</button>
+ </form>
+ {% if child %}<a href="{{ url_for('parent_overview',child=child.id) }}">Return to {{ child.full_name }}'s overview →</a>{% else %}<a href="{{ url_for('parent_overview') }}">Parent portal →</a>{% endif %}
+</section>
+{% endif %}
