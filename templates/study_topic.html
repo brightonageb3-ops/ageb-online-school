@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% block title %}{{ topic.title }} | AGEB study assistant{% endblock %}{% block content %}
+<link rel="stylesheet" href="{{ url_for('static',filename='css/study-assistant.css') }}">
+<a href="{{ url_for('study_assistant',level=topic.level) }}">← {{ topic.level }} topics</a>
+<header class="study-heading"><div><p class="study-subject">{{ topic.level }} · {{ topic.subject }}</p><h1>{{ topic.title }}</h1><p>Understand the idea, study the example and test yourself.</p></div></header>
+<div class="study-grid study-overview"><section class="tile"><h2>Explanation</h2><p>{{ topic.explanation }}</p></section><section class="tile study-example"><h2>Worked example</h2><p>{{ topic.example }}</p></section></div>
+<section class="tile study-practice"><h2>Quick knowledge check</h2><p>Use the hints if you get stuck. This is private practice, not a graded examination.</p>
+{% if results is not none %}<div class="study-result" role="status"><strong>{{ score }} / {{ topic.questions|length }} correct</strong><p>{% if score == topic.questions|length %}Great work! Try another topic when you're ready.{% else %}Review the feedback below, then try again.{% endif %}</p></div>{% endif %}
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{% for q in topic.questions %}{% set i=loop.index0 %}
+<fieldset class="study-question"><legend>{{ loop.index }}. {{ q.prompt }}</legend>
+{% for option in q.options %}<label class="study-option"><input type="radio" name="answer_{{ i }}" value="{{ loop.index0 }}" required {% if results is not none and results[i].selected == loop.index0 %}checked{% endif %}><span>{{ option }}</span></label>{% endfor %}
+<details><summary>Show hint</summary><p>{{ q.hint }}</p></details>
+{% if results is not none %}<div class="study-feedback {{ 'study-correct' if results[i].correct else 'study-retry' }}"><strong>{{ 'Correct' if results[i].correct else 'Not quite' }} — {{ q.options[q.correct] }}</strong><p>{{ q.reason }}</p></div>{% endif %}
+</fieldset>{% endfor %}
+<div class="study-actions"><button class="button" type="submit">Check answers</button>{% if results is not none %}<a class="button secondary" href="{{ url_for('study_topic',slug=slug) }}">Try again</a>{% endif %}<a class="button secondary" href="{{ url_for('study_assistant',level=topic.level) }}">More topics</a></div>
+</form></section>
+{% endblock %}
