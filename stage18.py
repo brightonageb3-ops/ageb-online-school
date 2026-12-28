@@ -120,7 +120,7 @@ def install_stage18(app,db,User,Classroom,roles_required):
         return counter_add(key,str(bucket),now+timedelta(minutes=20),cap=12),key,str(bucket)
     def clear_login(key,period):
         Stage18Counter.query.filter_by(key=key,period=period).delete(synchronize_session=False);db.session.commit()
-    app.extensions.update(ageb_login_attempt=login_attempt,ageb_login_clear=clear_login)
+    app.extensions.update(ageb_login_attempt=login_attempt,ageb_login_clear=clear_login,ageb_rate_attempt=counter_add)
     def record_class(uid,old,new):
         if old!=new: db.session.add(Stage18ClassHistory(learner_id=uid,previous=old,new=new))
     def class_history(uid):

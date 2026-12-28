@@ -95,7 +95,7 @@ def load_user(user_id):
     if not user or not user.active or not hmac.compare_digest(user.get_id(), user_id):
         return None
     if user.approved:
-        return user
+        return user if app.extensions["ageb_mfa_session_valid"](user) else None
     if request.endpoint in PENDING_ENDPOINTS and app.extensions["ageb_admission_session"](user):
         return user
     return None
@@ -199,11 +199,15 @@ def login():
         user = User.query.filter_by(email=email).first()
         if user and user.active and user.approved and user.check_password(password):
             app.extensions["ageb_login_clear"](attempt_key,attempt_period)
+            if app.extensions["ageb_mfa_begin_login"](user):
+                return redirect(url_for("staff_mfa_login"))
+            app.extensions["ageb_mfa_clear"]()
             login_user(user)
             flash("Welcome back, " + user.full_name + ".", "success")
             return redirect(url_for("dashboard"))
         if user and app.extensions["ageb_admission_session"](user) and user.check_password(password):
             app.extensions["ageb_login_clear"](attempt_key,attempt_period)
+            app.extensions["ageb_mfa_clear"]()
             login_user(user)
             flash("Complete your admission requirements before accessing lessons.", "info")
             return redirect(url_for("admission_portal"))
@@ -216,6 +220,7 @@ def login():
 @app.post("/logout")
 @login_required
 def logout():
+    app.extensions["ageb_mfa_clear"]()
     logout_user()
     flash("You have signed out.", "info")
     return redirect(url_for("home"))
@@ -387,6 +392,8 @@ from admission_assistant import install_admission_assistant
 install_admission_assistant(app, db, User, roles_required)
 from stage18 import install_stage18
 install_stage18(app, db, User, Classroom, roles_required)
+from staff_mfa import install_staff_mfa
+install_staff_mfa(app, db, User, roles_required)
 
 @app.get("/admin/recovery-guide")
 @roles_required("admin")

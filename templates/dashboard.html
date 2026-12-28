@@ -51,7 +51,7 @@
 <article class="tile"><h3>Database recovery guide</h3><p>Review Neon recovery history and safe recovery steps.</p><a href="{{ url_for('recovery_guide') }}">Recovery guidance →</a></article>
 </div></section>{% endif %}
 <section class="portal-section" aria-labelledby="account-tools"><h2 id="account-tools">My account</h2><div class="grid">
-<article class="tile"><h3>Email and account security</h3><p>Verify your recovery email and manage optional school notices.</p><a href="{{ url_for('school_email_preferences') }}">Email preferences →</a></article>
+{% if current_user.role in ["admin","teacher"] %}<article class="tile"><h3>Two-factor authentication</h3><p>Protect your staff account with an authenticator app and offline recovery codes.</p><a href="{{ url_for('staff_mfa_settings') }}">Manage two-factor authentication →</a></article>{% endif %}<article class="tile"><h3>Email and account security</h3><p>Verify your recovery email and manage optional school notices.</p><a href="{{ url_for('school_email_preferences') }}">Email preferences →</a></article>
 <article class="tile"><h3>Digital identity card</h3><p>Print your school ID with a secure QR verification code.</p><a href="{{ url_for('my_school_card') }}">My identity card →</a></article>
 <article class="tile"><h3>My account</h3><p>{{ current_user.email }}</p><p>Role: {{ current_user.role|title }}</p><a href="https://wa.me/256769793990">Contact school →</a></article>
 </div></section></div>
