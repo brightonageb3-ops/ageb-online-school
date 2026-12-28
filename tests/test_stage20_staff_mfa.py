@@ -101,17 +101,52 @@ class StaffMFATests(unittest.TestCase):
         start=int(time.time())//900*900+10
         self.addCleanup(patch.stopall)
         patch.object(staff_mfa,"time",SimpleNamespace(time=lambda:start)).start()
-        seed,codes=self.enable()
-        self.begin()
+        seed,codes=self.enable("teacher")
+        self.begin("teacher")
         with self.c.session_transaction() as session:
             pending=dict(session["staff_mfa_pending"]);pending["until"]=0
             session["staff_mfa_pending"]=pending
         self.assertEqual(self.c.get(self.challenge).status_code,302)
-        self.begin()
-        for _ in range(6):
+        self.begin("teacher")
+        # Setup has its own counter and does not consume login attempts.
+        for _ in range(8):
             self.post(self.challenge,{"code":"invalid"},self.challenge,200)
         self.post(self.challenge,{"code":codes[0]},self.challenge,429)
         self.assertEqual(self.c.get("/dashboard").status_code,302)
+
+    def test_admin_recovery_during_cooldown(self):
+        start=int(time.time())//900*900+10
+        self.addCleanup(patch.stopall)
+        patch.object(staff_mfa,"time",SimpleNamespace(time=lambda:start)).start()
+        seed,codes=self.enable()
+        self.begin()
+        for _ in range(8):
+            self.post(self.challenge,{"code":"invalid"},self.challenge,200)
+        response=self.post(self.challenge,{"code":"invalid"},self.challenge,429)
+        self.assertIn(b"unused recovery codes",response.data)
+        self.assertEqual(self.c.get("/dashboard").status_code,302)
+        # Six-digit guessing protection is maintained; strong recovery is allowed.
+        with patch.object(staff_mfa,"time",SimpleNamespace(time=lambda:start+30)):
+            self.post(self.challenge,{"code":pyotp.TOTP(seed).at(start+30)},self.challenge,429)
+            self.post(self.challenge,{"code":codes[0]},self.challenge)
+            self.assertEqual(self.c.get("/dashboard").status_code,200)
+            # Successful recovery clears the login-specific attempt counter.
+            self.begin()
+            self.post(self.challenge,{"code":pyotp.TOTP(seed).at(start+30)},self.challenge)
+            self.assertEqual(self.c.get("/dashboard").status_code,200)
+        self.begin()
+        self.post(self.challenge,{"code":codes[0]},self.challenge,200)
+        self.assertEqual(self.c.get("/dashboard").status_code,302)
+
+    def test_admin_password_cooldown_does_not_bypass_mfa(self):
+        seed,codes=self.enable()
+        self.c=app.test_client()
+        for _ in range(12):
+            self.post("/login",{"email":"admin@example.com","password":"wrong"},"/login",200)
+        self.post("/login",{"email":"admin@example.com","password":"wrong"},"/login",429)
+        self.begin()
+        self.post(self.challenge,{"code":codes[0]},self.challenge)
+        self.assertEqual(self.c.get("/admin/users").status_code,200)
 
     def test_password_change_does_not_remove_mfa(self):
         seed,codes=self.enable()
