@@ -146,6 +146,8 @@ def install_learner_management(app, db, User, Classroom, roles_required):
                 models[key].query.filter_by(**{field: uid}).delete(synchronize_session=False)
             if "LiveAttendance" in models:
                 models["LiveAttendance"].query.filter_by(learner_id=uid).delete(synchronize_session=False)
+            if "LiveParticipation" in models:
+                models["LiveParticipation"].query.filter_by(learner_id=uid).delete(synchronize_session=False)
             if "SchoolCard" in models:
                 for key in ("SchoolCard","ReminderPreference","ReminderDelivery"):
                     models[key].query.filter_by(user_id=uid).delete(synchronize_session=False)
