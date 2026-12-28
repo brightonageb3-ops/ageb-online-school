@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% block title %}Notification centre | AGEB{% endblock %}{% block content %}
+<div class="com-heading"><div><h1>Notification centre</h1><p>School updates, upcoming deadlines and messages in one place.</p></div><div class="com-unread"><strong>{{ unread }}</strong><span>Unread updates</span></div></div>
+<div class="com-links">
+<a href="{{ url_for('announcements') }}">Announcements →</a>
+{% if current_user.role != 'learner' %}<a href="{{ url_for('parent_messages') }}">Parent messages →</a>{% endif %}
+{% if current_user.role != 'parent' %}<a href="{{ url_for('academic_questions') }}">Academic questions →</a>{% endif %}
+{% if current_user.role in ['learner','parent'] %}<a href="{{ url_for('reminders') }}">Email lesson reminders →</a>{% endif %}
+</div>
+<section class="tile com-controls" aria-label="Filter notifications">
+<form method="get" class="com-filter">
+<label>Category<select name="category"><option value="all">All updates</option>{% for key, label in categories.items() %}<option value="{{ key }}"{% if category == key %} selected{% endif %}>{{ label }} ({{ counts[key] }} unread)</option>{% endfor %}</select></label>
+<label>Read status<select name="state"><option value="all"{% if state == 'all' %} selected{% endif %}>All</option><option value="unread"{% if state == 'unread' %} selected{% endif %}>Unread only</option></select></label>
+<button class="button" type="submit">Apply filters</button></form>
+{% if unread %}<form method="post" action="{{ url_for('read_notifications') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="all"><button class="button secondary" type="submit">Mark all current updates read</button></form>{% endif %}
+</section>
+<div class="com-feed">
+{% for item in items %}<article class="com-item{% if not item.read %} com-new{% endif %}">
+<div class="com-body"><p class="com-meta"><span class="com-type">{{ categories[item.kind] }}</span>{% if item.urgent %}<span class="com-priority">Attention</span>{% endif %}{% if not item.read %}<span class="com-status">Unread</span>{% endif %}</p><h2><a href="{{ item.url }}">{{ item.title }}</a></h2><p>{{ item.detail }}</p></div>
+<div class="com-actions"><a class="button" href="{{ item.url }}">Open</a>{% if not item.read %}<form method="post" action="{{ url_for('read_notifications') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="one"><input type="hidden" name="key" value="{{ item.key }}"><button class="button secondary">Mark read</button></form>{% endif %}</div></article>
+{% else %}<div class="tile com-empty"><h2>You're all caught up</h2><p>No updates match these filters. Select all updates or return when the school posts something new.</p></div>{% endfor %}
+</div>
+<p class="com-footnote">Shows up to 40 items per category: recent notices, messages and results (30 days), lesson periods (7 days ahead), assessment deadlines (14 days ahead), and academic questions. The inbox updates when you open or refresh it. It does not send new emails or phone alerts; existing email lesson reminders use your saved preferences.</p>
+{% endblock %}
