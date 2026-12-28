@@ -8,6 +8,8 @@
   <h2>{{ live_class.topic }}</h2>
   <p>Teacher: <strong>{{ live_class.host.full_name }}</strong></p>
   <p><a class="button" href="{{ meeting_url }}" rel="noreferrer" referrerpolicy="no-referrer">Open Google Meet</a></p>
+  <p><a class="button secondary" href="{{ url_for('live_companion',rid=room.id) }}">Open interactive lesson companion</a></p>
+  <p class="muted">If your connection is too weak for video, follow shared notes and send questions here while the lesson is open.</p>
   {% if is_learner %}<p>Wait for your teacher to admit you in Meet. Your teacher confirms actual attendance.</p>{% else %}<p>Admit only the learners enrolled in this classroom.</p>{% endif %}
 </section>
 <section class="tile">
