@@ -416,6 +416,8 @@ from school_partnerships import install_school_partnerships
 install_school_partnerships(app, db, User, roles_required)
 from teacher_coordination import install_teacher_coordination
 install_teacher_coordination(app, db, User, Classroom, roles_required)
+from lesson_delivery import install_lesson_delivery
+install_lesson_delivery(app, db, User, Classroom, roles_required)
 from staff_mfa import install_staff_mfa
 install_staff_mfa(app, db, User, roles_required)
 

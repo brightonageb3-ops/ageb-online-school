@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% block title %}My specialist attendance | AGEB{% endblock %}{% block content %}
+<div class="partner-heading"><div><h1>My lesson attendance</h1><p>Attendance confirmed by your school coordinator or AGEB. Missing marks are not recorded absences.</p></div></div>
+<div class="partner-metrics">{% for state in statuses %}<div><span>{{ state }}</span><strong>{{ totals.get(state,0) }}</strong></div>{% endfor %}</div>
+<section class="tile"><h2>Recorded specialist periods</h2><div class="partner-table"><table><thead><tr><th>Lesson</th><th>Period (EAT)</th><th>Attendance</th></tr></thead><tbody>{% for row in rows %}{% set b=bookings[row.request_id] %}<tr><td>{{ b.topic }} · {{ b.subject }}</td><td>{{ b.starts|eat_stamp }}–{{ b.ends|eat_stamp }}</td><td>{{ row.status }}</td></tr>{% else %}<tr><td colspan="3">No confirmed attendance yet.</td></tr>{% endfor %}</tbody></table></div></section>{% endblock %}

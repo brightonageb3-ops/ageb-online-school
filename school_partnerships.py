@@ -493,6 +493,17 @@ def install_school_partnerships(app, db, User, roles_required):
                                grades=CLASS_NAMES, coordinated=app.extensions.get("ageb_specialist_is_coordinated", lambda lid: False)(lid), joining=bool(lesson.meeting_url and not lesson.archived and
                                                                lesson.starts-timedelta(minutes=10) <= now() < lesson.ends))
 
+    @app.get("/partners/lessons/<int:lid>/lite")
+    @roles_required("admin", PARTNER)
+    def partner_lesson_lite(lid):
+        lesson, member = lesson_access(lid)
+        prompts = [dict(prompt=q["prompt"], options=q["options"]) for q in json.loads(lesson.quiz)]
+        progress = db.session.get(PartnerProgress, (lid, member.user_id)) if member else None
+        return render_template("lesson_lite.html", lesson=lesson, partner=True, member=member,
+                               prompts=prompts, progress=progress, grades=CLASS_NAMES,
+                               back=url_for("partner_lesson",lid=lid),
+                               joining=bool(lesson.meeting_url and not lesson.archived and lesson.starts-timedelta(minutes=10)<=now()<lesson.ends))
+
     @app.get("/partners/lessons/<int:lid>/download")
     @roles_required("admin", PARTNER)
     def partner_download(lid):
@@ -514,6 +525,9 @@ def install_school_partnerships(app, db, User, roles_required):
     @roles_required(PARTNER)
     def partner_join_lesson(lid):
         lesson, member = lesson_access(lid)
+        app.extensions.get("ageb_delivery_lock_lesson", lambda lid: None)(lid)
+        db.session.refresh(lesson)
+        lesson, member = lesson_access(lid)
         if (not lesson.meeting_url or not lesson.starts-timedelta(minutes=10) <= now() < lesson.ends
                 or request.form.get("confirm") != "yes"):
             abort(400, description="The joining window is closed or you have not confirmed.")
@@ -526,6 +540,9 @@ def install_school_partnerships(app, db, User, roles_required):
     @app.post("/partners/lessons/<int:lid>/complete")
     @roles_required(PARTNER)
     def partner_complete(lid):
+        lesson, member = lesson_access(lid)
+        app.extensions.get("ageb_delivery_lock_lesson", lambda lid: None)(lid)
+        db.session.refresh(lesson)
         lesson, member = lesson_access(lid)
         if member.role != "learner":
             abort(403)
