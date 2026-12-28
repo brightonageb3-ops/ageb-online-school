@@ -382,6 +382,8 @@ from school_hub import install_school_hub
 install_school_hub(app, db, User, Classroom, roles_required)
 from multiple_choice import install_multiple_choice
 install_multiple_choice(app, db, User, Classroom, roles_required)
+from timed_exams import install_timed_exams
+install_timed_exams(app, db, User, Classroom, roles_required, csrf)
 from lesson_reminders import install_lesson_reminders, contact_email
 install_lesson_reminders(app, db, User, Classroom, roles_required, csrf)
 from school_operations import install_school_operations
@@ -414,7 +416,7 @@ def recovery_guide():
 
 @app.get("/robots.txt")
 def robots():
-    return Response("User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /dashboard\nDisallow: /classrooms\nDisallow: /assessment/\nDisallow: /reports\nDisallow: /timetable\nDisallow: /school-id\nDisallow: /library\nDisallow: /quiz\nDisallow: /announcements\nDisallow: /parent-messages\nDisallow: /reminders\nDisallow: /jobs/\nDisallow: /account/email\nDisallow: /admission\nDisallow: /forgot-password\nDisallow: /reset-password\nDisallow: /certificates\nDisallow: /teachers/\nDisallow: /payroll\nDisallow: /learning-centre\nDisallow: /teaching/\nDisallow: /parent-overview\nSitemap: https://ageb-online-school.onrender.com/sitemap.xml\n", mimetype="text/plain")
+    return Response("User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /dashboard\nDisallow: /classrooms\nDisallow: /assessment/\nDisallow: /reports\nDisallow: /timetable\nDisallow: /school-id\nDisallow: /library\nDisallow: /quiz\nDisallow: /timed-exams\nDisallow: /announcements\nDisallow: /parent-messages\nDisallow: /reminders\nDisallow: /jobs/\nDisallow: /account/email\nDisallow: /admission\nDisallow: /forgot-password\nDisallow: /reset-password\nDisallow: /certificates\nDisallow: /teachers/\nDisallow: /payroll\nDisallow: /learning-centre\nDisallow: /teaching/\nDisallow: /parent-overview\nSitemap: https://ageb-online-school.onrender.com/sitemap.xml\n", mimetype="text/plain")
 
 @app.get("/sitemap.xml")
 def sitemap():

@@ -127,6 +127,12 @@ def install_lesson_reminders(app,db,User,Classroom,roles_required,csrf):
         if request.headers.get("X-AGEB-Reminder-Check")=="1":
             return jsonify(authenticated=True,configured=True,attempted=0)
         try:
+            exams_finalized=app.extensions["ageb_finalize_expired_exams"](limit=25)
+        except Exception:
+            db.session.rollback()
+            app.logger.warning("Expired examination finalization failed.")
+            exams_finalized=None
+        try:
             admissions=app.extensions["ageb_admission_run"](limit=10)
         except Exception:
             db.session.rollback()
@@ -176,4 +182,4 @@ def install_lesson_reminders(app,db,User,Classroom,roles_required,csrf):
                 delivery=db.session.get(ReminderDelivery,key)
                 if delivery: delivery.status=status;db.session.commit()
             if reserved>=lesson_limit: break
-        return jsonify(accepted=accepted,failed=failed,attempted=reserved,school_email=additional,admissions=admissions)
+        return jsonify(accepted=accepted,failed=failed,attempted=reserved,school_email=additional,admissions=admissions,exams_finalized=exams_finalized)
