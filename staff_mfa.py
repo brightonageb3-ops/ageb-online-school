@@ -97,20 +97,26 @@ def install_staff_mfa(app, db, User, roles_required):
                           ageb_mfa_begin_login=begin_login,
                           ageb_mfa_clear=clear_pending)
 
-    def rate(uid):
-        bucket = int(time.time()) // 900
-        return app.extensions["ageb_rate_attempt"]("staff-mfa:"+str(uid), str(bucket),
-                    utc_now()+timedelta(minutes=20), cap=8)
+    def rate(uid, purpose):
+        bucket = str(int(time.time()) // 900)
+        key = "staff-mfa:" + purpose + ":" + str(uid)
+        allowed = app.extensions["ageb_rate_attempt"](key, bucket, utc_now()+timedelta(minutes=20), cap=8)
+        return allowed, key, bucket
+
+    def clear_rate(key, bucket):
+        # Enlist the deletion in the same transaction as the verified factor.
+        Counter = app.extensions["ageb_models"]["Stage18Counter"]
+        Counter.query.filter_by(key=key, period=bucket).delete(synchronize_session=False)
 
     def lock_user(uid):
         # All changes to factor state serialize on the same user row on PostgreSQL.
         return User.query.filter_by(id=uid).populate_existing().with_for_update().first()
 
-    def check_factor(row, supplied):
+    def check_factor(row, supplied, allow_authenticator=True):
         if len(supplied) > 80:
             return None
         code = supplied.strip()
-        seed = unseal(row.user_id, row.encrypted_seed)
+        seed = unseal(row.user_id, row.encrypted_seed) if allow_authenticator else None
         if seed:
             step = matched_step(seed, code, time.time(), row.last_step)
             if step is not None:
@@ -149,10 +155,7 @@ def install_staff_mfa(app, db, User, roles_required):
             return redirect(url_for("login"))
         uid = pending["uid"]
         if request.method == "POST":
-            if not rate(uid):
-                flash("Too many verification attempts. Wait up to 15 minutes and sign in again.", "warning")
-                session.pop("staff_mfa_pending", None)
-                return render_template("staff_mfa_login.html", blocked=True), 429
+            allowed, rate_key, rate_bucket = rate(uid, "login")
             user = lock_user(uid)
             row = db.session.get(StaffMFA, uid, populate_existing=True)
             if (not user or not row or not user.active or not user.approved or user.role not in STAFF
@@ -160,8 +163,17 @@ def install_staff_mfa(app, db, User, roles_required):
                 db.session.rollback()
                 session.pop("staff_mfa_pending", None)
                 return redirect(url_for("login"))
-            method = check_factor(row, request.form.get("code", ""))
+            # Keep a six-digit authenticator's guessing limit. After a cooldown,
+            # a password-verified administrator can use a high-entropy unused
+            # recovery code immediately; other roles retain the existing limit.
+            if not allowed and user.role != "admin":
+                db.session.rollback()
+                flash("Too many verification attempts. Wait up to 15 minutes and sign in again.", "warning")
+                session.pop("staff_mfa_pending", None)
+                return render_template("staff_mfa_login.html", blocked=True), 429
+            method = check_factor(row, request.form.get("code", ""), allow_authenticator=allowed)
             if method:
+                clear_rate(rate_key, rate_bucket)
                 audit(uid, "Staff sign-in verified using " + method)
                 db.session.commit()
                 authenticated(user, row)
@@ -172,6 +184,9 @@ def install_staff_mfa(app, db, User, roles_required):
                     flash("Welcome back, " + user.full_name + ".", "success")
                 return redirect(url_for("dashboard"))
             db.session.rollback()
+            if not allowed:
+                flash("Too many authenticator attempts. As an administrator, you can sign in now using an unused recovery code, or wait up to 15 minutes for authenticator attempts to reset.", "warning")
+                return render_template("staff_mfa_login.html", blocked=False, recovery_only=True), 429
             flash("Invalid or already used code. Wait for a new code or use a recovery code.", "danger")
         return render_template("staff_mfa_login.html", blocked=False)
 
@@ -211,7 +226,8 @@ def install_staff_mfa(app, db, User, roles_required):
         if action not in ("start", "enable", "disable"):
             return "Invalid action", 400
         identity = current_user.get_id()
-        if not rate(uid):
+        allowed, _, _ = rate(uid, "settings")
+        if not allowed:
             flash("Too many security attempts. Wait up to 15 minutes.", "warning")
             return redirect(url_for("staff_mfa_settings"))
         user = lock_user(uid)

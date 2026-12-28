@@ -17,3 +17,17 @@ Existing Neon manual snapshots are not automatic backups. A private backup desti
 
 ## Verification
 Run the tests with an isolated test database, never the production DATABASE_URL. The local tests exercise synthetic accounts, permissions, password changes, replay, recovery, rate limits and session invalidation. PostgreSQL concurrency and live authenticator setup still require verification after deployment. This is not a full security audit.
+
+## Administrator access during cooldown
+An active, approved administrator with the correct password may proceed even if
+the password attempt counter has reached its limit. Other roles and incorrect
+passwords retain the cooldown response. This deliberately prioritizes legitimate
+administrator access; it makes password guessing less constrained for admins, so
+use a strong unique password and enroll in two-factor authentication.
+Two-factor authentication is still required when enrolled. Setup attempts and
+sign-in verification attempts have separate counters. Successful verification
+clears the sign-in counter. To preserve protection for six-digit codes, an
+administrator who exhausts authenticator attempts can immediately sign in with
+a valid unused high-entropy recovery code and the correct password, without
+waiting for the authenticator limit to reset. Other staff retain the usual
+verification cooldown. Keep recovery codes offline and private.
