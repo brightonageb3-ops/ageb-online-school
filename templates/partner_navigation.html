@@ -4,6 +4,6 @@
 <nav id="portal-navigation" aria-label="Partner school navigation">
 <a href="{{ url_for('partner_portal') }}"{% if request.endpoint == 'partner_portal' %} aria-current="page" class="nav-active"{% endif %}>Partner school overview</a>
 {% if specialist_nav_allowed() %}<a href="{{ url_for('partner_coordination') }}"{% if request.endpoint == 'partner_coordination' %} aria-current="page" class="nav-active"{% endif %}>Teacher coordination</a>{% endif %}
-<a href="{{ url_for('partner_delivery_alerts') }}">Lesson alerts</a>{% if specialist_nav_allowed() %}<a href="{{ url_for('partner_delivery') }}">Lesson delivery &amp; attendance</a>{% else %}<a href="{{ url_for('partner_delivery_my_attendance') }}">My lesson attendance</a>{% endif %}
+<a href="{{ url_for('partner_curriculum') }}">Curriculum &amp; schemes</a><a href="{{ url_for('partner_delivery_alerts') }}">Lesson alerts</a>{% if specialist_nav_allowed() %}<a href="{{ url_for('partner_delivery') }}">Lesson delivery &amp; attendance</a>{% else %}<a href="{{ url_for('partner_delivery_my_attendance') }}">My lesson attendance</a>{% endif %}
 <div class="nav-group"><h2>Account</h2><a href="{{ url_for('school_email_preferences') }}">Recovery email</a><a href="{{ url_for('staff_mfa_settings') }}">Two-factor security</a><a href="{{ url_for('password') }}">Change password</a></div>
 </nav></aside>

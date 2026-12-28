@@ -1,0 +1,33 @@
+{% extends "base.html" %}{% block title %}Curriculum and schemes | AGEB{% endblock %}{% block content %}
+<div class="page-heading"><div><h1>Curriculum &amp; schemes of work</h1><p>Termly academic plans, weekly topics and confirmed teaching coverage.</p></div></div>
+{% include 'parent_child_filter.html' %}
+{% macro details() %}
+<div class="field-grid">
+<label>Academic year<input name="year" type="number" min="2000" max="2099" value="{{ today.year }}" required></label>
+<label>Term<select name="term"><option value="1">Term 1</option><option value="2">Term 2</option><option value="3">Term 3</option></select></label>
+<label>Term start<input type="date" name="starts" required></label><label>Term end<input type="date" name="ends" required></label>
+</div><label>Curriculum reference<input name="source" maxlength="250" required placeholder="Syllabus title, edition or school-approved reference"></label>
+<p class="muted">Use the school's applicable syllabus. The system does not supply or certify an official national curriculum.</p>
+{% endmacro %}
+{% if rooms or schools %}
+<section class="tile">
+<h2>Create a scheme</h2>
+{% if rooms %}<details><summary>AGEB classroom</summary><form method="post" action="{{ url_for('partner_curriculum_create') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Classroom<select name="room_id" required><option value="">Select exact class and subject</option>{% for r in rooms %}<option value="{{ r.id }}">{{ class_names[room_grade(r.id)] }} · {{ r.subject }} · {{ r.name }}</option>{% endfor %}</select></label>{{ details() }}<button class="button">Create classroom draft</button></form></details>{% endif %}
+{% if schools %}<details><summary>Partner school</summary><form method="post" action="{{ url_for('partner_curriculum_create') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="field-grid"><label>School<select name="school_id" required>{% for s in schools %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></label><label>Exact class<select name="grade" required>{% for g,label in grades.items() %}<option value="{{ g }}">{{ label }}</option>{% endfor %}</select></label><label>Subject<input name="subject" maxlength="100" required placeholder="Mathematics"></label></div>{{ details() }}<button class="button">Create partner draft</button></form></details>{% endif %}
+</section>{% endif %}
+<section class="tile"><form method="get" class="schedule-filter">
+{% if child %}<input type="hidden" name="child" value="{{ child.id }}">{% endif %}
+<label>Year<input type="number" min="2000" max="2099" name="year" value="{{ year or '' }}" placeholder="All years"></label><label>Term<select name="term"><option value="">All terms</option>{% for n in range(1,4) %}<option value="{{ n }}" {% if term==n %}selected{% endif %}>Term {{ n }}</option>{% endfor %}</select></label><button class="button secondary">Filter</button><a href="{{ url_for('partner_curriculum',child=child.id if child else none) }}">Clear</a></form></section>
+<div class="grid cards">
+{% for p,counts in plans %}
+<article class="tile">
+<div class="heading-row"><h2>{{ p.subject }} · {{ p.grade }}</h2><span class="status-tag">{{ p.status|title }}</span></div>
+<p>{{ p.school.name if p.school else p.room.name }} · {{ p.year }} Term {{ p.term }}</p>
+<p>{{ p.starts.strftime('%d %b') }} – {{ p.ends.strftime('%d %b %Y') }}</p>
+<p><strong>{{ counts[2] }}%</strong> class coverage · {{ counts[0] }} of {{ counts[1] }} topics</p><progress max="100" value="{{ counts[2] }}" aria-label="Confirmed class coverage {{ counts[2] }} percent">{{ counts[2] }}%</progress>
+<p><a class="button secondary" href="{{ url_for('partner_curriculum_plan',pid=p.id,child=child.id if child else none) }}">Open scheme</a></p>
+</article>
+{% else %}<section class="tile"><h2>No schemes available</h2><p>Approved plans will appear here for the relevant exact class, classroom or partner school.</p></section>{% endfor %}
+</div>
+<p class="muted">Coverage reflects staff-confirmed teaching of topics, not individual attendance or mastery.</p>
+{% endblock %}
