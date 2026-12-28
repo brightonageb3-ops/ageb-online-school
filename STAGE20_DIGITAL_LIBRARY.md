@@ -1,0 +1,14 @@
+# Stage 20G — Advanced digital library and learning resources
+
+## Staff workflow
+Open **Library** from the portal or **Class library** from an owned classroom. Publish a PDF (up to 5 MB), choose a resource type (textbook, lesson notes, worksheet, revision guide, past paper, reference or other PDF), subject/category, optional topic, description and intended audience. Classroom uploads inherit the room's subject and exact class tag when present; only administrators can publish school-wide. Confirm that you have permission to share the material. Upload your own, licensed or public-domain learning materials; do not upload confidential active exam papers or unauthorized books.
+
+Edit resource details without changing the file or expanding its audience. Archive a resource to stop access; staff can view the archive and restore it to the same audience with explicit confirmation. To change the audience or PDF, archive and republish intentionally.
+
+## Learner workflow
+Approved active learner accounts can browse school-wide resources and the classrooms in which they are enrolled. A timetable match by itself is not access to a private classroom. Use the search, resource type, category, classroom and exact-class filters, title/newest sort and pagination. The exact-class filter matches classroom tags, not school-wide materials. The personal reading list saves links to accessible resources without exposing them to any other learner. It is not a reading-completion or download-tracking system. Resources disappear from the list after archive or enrolment revocation and reappear if access is restored. Download PDFs as attachments for offline use. Parents are not granted direct PDF access; existing child academic views remain unchanged.
+
+Only authorised files should be uploaded: the existing extension/signature and size checks are retained, not full malware scanning or DRM. Already downloaded copies cannot be remotely revoked. The library does not include automatically acquired copyrighted textbooks or external book subscriptions; staff supply authorised PDFs. Files stay in the existing database; there are no new hosting services or new dependencies. Existing classroom notes, written exams, quizzes, timed exams and recordings remain separate. Older library PDFs without a metadata row appear as “Other PDF” and can be categorized by an authorized staff member.
+
+## Compatibility
+Two additive tables, library_details and library_saved, are created by existing database initialization. Existing library PDF data and permissions are retained. No existing columns or rows are modified as part of the schema upgrade. Learner deletion cleans saved links; no personal reading-list data is shared. PostgreSQL DDL compilation and local SQLite regression tests validate schema definitions, not actual production data. Verify startup and authenticated mobile access after deploying to Render before relying on the library with real learners.
