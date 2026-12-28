@@ -1,0 +1,30 @@
+{% extends "base.html" %}{% block title %}Two-factor authentication | AGEB{% endblock %}{% block content %}
+<p><a href="{{ url_for('dashboard') }}">← Dashboard</a></p>
+<h1>Two-factor authentication</h1>
+<section class="form-card">
+{% if enabled %}
+<h2>Enabled</h2><p>Your staff sign-in requires an authenticator code or a single-use recovery code after your password.</p>
+<p>Unused recovery codes: <strong>{{ remaining }}</strong></p>
+<h3>Disable two-factor authentication</h3><p>Only disable if necessary. To replace a lost authenticator, use an unused recovery code to sign in and then verify this change within five minutes.</p>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="disable">
+<label>Current password<input type="password" name="password" required autocomplete="current-password" maxlength="200"></label>
+{% if recent_recovery %}<p>Your recent recovery-code sign-in can verify this change together with your password.</p>{% else %}<label>Fresh authenticator or unused recovery code<input name="code" required maxlength="80" autocomplete="one-time-code"></label>{% endif %}
+<label><input type="checkbox" name="acknowledge" value="yes" required> I understand this removes additional sign-in protection.</label>
+<button class="button">Disable two-factor authentication</button></form>
+{% elif seed %}
+<h2>Connect your authenticator</h2><ol><li>Open a trusted authenticator app on your phone.</li><li>Scan this QR code, or add a time-based account using the setup key below.</li><li>Enter the first six-digit code shown by your app.</li></ol>
+<img src="{{ qr }}" width="240" height="240" alt="Private authenticator setup QR code">
+<p>Manual setup key: <strong><code>{{ seed }}</code></strong></p><p>Do not share this QR code or key. This setup expires in ten minutes.</p>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="enable">
+<label>Current password<input type="password" name="password" required autocomplete="current-password" maxlength="200"></label>
+<label>Six-digit authenticator code<input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code"></label>
+<label><input type="checkbox" name="acknowledge" value="yes" required> I will save my recovery codes somewhere private before leaving the next page.</label>
+<button class="button">Enable two-factor authentication</button></form>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="cancel"><button type="submit">Cancel setup</button></form>
+{% else %}
+<h2>Not enabled</h2><p>Use a free authenticator app to protect your staff account. Your current login will still work until you choose to enable protection.</p>
+<p>You will receive eight recovery codes to store offline. If you lose your phone and every recovery code, password recovery alone cannot remove two-factor protection.</p>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="start">
+<label>Current password<input type="password" name="password" required autocomplete="current-password" maxlength="200"></label>
+<button class="button">Set up authenticator</button></form>
+{% endif %}</section>{% endblock %}
