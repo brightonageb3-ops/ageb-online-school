@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block title %}Save recovery codes | AGEB{% endblock %}{% block content %}
+<section class="form-card"><h1>Save your recovery codes</h1><p>Two-factor authentication is enabled. These eight codes will be shown only once. Store them privately, offline, in a safe place. Each one works only once.</p>
+<ul>{% for code in codes %}<li><code>{{ code }}</code></li>{% endfor %}</ul>
+<p>Do not send them by email, WhatsApp or chat. If you lose your phone and all your codes, password recovery alone cannot restore access.</p>
+<a class="button" href="{{ url_for('dashboard') }}">I have saved my codes</a></section>{% endblock %}
