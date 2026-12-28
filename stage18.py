@@ -17,7 +17,6 @@ from flask_login import current_user
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from academic_planning import local_today, utc_boundary
-from class_routing import CLASS_NAMES
 
 SOURCES = {"direct":"Direct / other","whatsapp":"WhatsApp","tiktok":"TikTok","youtube":"YouTube","instagram":"Instagram","referral":"Referral","google":"Google"}
 LEAD_STATUS = ("New","Contacted","Trial arranged","Applied","Closed")
@@ -60,7 +59,7 @@ def drive_link(raw):
 
 def install_stage18(app,db,User,Classroom,roles_required):
     m=app.extensions["ageb_models"]
-    Enrollment, ParentLink, Fee, Audit=(m[k] for k in ("Enrollment","ParentLink","Fee","Audit"))
+    Enrollment, Fee, Audit=(m[k] for k in ("Enrollment","Fee","Audit"))
     Cash,Claim,Online,PayBill,PayPayment=(m[k] for k in ("CashbookEntry","PaymentClaim","OnlinePayment","PayrollBill","PayrollPayment"))
     class Stage18Counter(db.Model):
         __tablename__="stage18_counter"
@@ -223,17 +222,6 @@ def install_stage18(app,db,User,Classroom,roles_required):
         card=Stage18RevisionCard.query.filter_by(id=cid,room_id=rid,archived=False).first_or_404()
         card.archived=True;audit(f"Archived revision card {cid}");db.session.commit()
         return redirect(url_for("revision_cards",rid=rid))
-
-    @app.get("/parent-overview")
-    @roles_required("parent")
-    def parent_overview():
-        kids=User.query.join(ParentLink,ParentLink.learner_id==User.id).filter(ParentLink.parent_id==current_user.id,User.approved.is_(True),User.active.is_(True),User.role=="learner").order_by(User.full_name).all()
-        rows=[]
-        for kid in kids:
-            bills=Fee.query.filter_by(learner_id=kid.id).all()
-            profile=app.extensions["ageb_class_routing"]["profile"](kid.id)
-            rows.append(dict(kid=kid,grade=CLASS_NAMES.get(profile.confirmed,"Not confirmed / non-school") if profile else "Not confirmed",billed=sum(f.amount for f in bills),paid=sum(f.paid for f in bills),balance=sum(max(0,f.amount-f.paid) for f in bills)))
-        return render_template("stage18_parent.html",rows=rows,upcoming=app.extensions["ageb_upcoming_lessons"]())
 
     @app.get("/admin/monthly-overview")
     @roles_required("admin")
