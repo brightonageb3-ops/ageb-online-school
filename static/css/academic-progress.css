@@ -1,0 +1,30 @@
+.progress-heading{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;margin:1.1rem 0 1.3rem}
+.progress-heading h1{margin:.2rem 0;overflow-wrap:anywhere}
+.progress-heading p{margin:.3rem 0}
+.progress-note{border-left:4px solid #225ca0;background:#edf4fc;padding:.85rem 1rem;border-radius:.4rem;line-height:1.5}
+.progress-filter{display:flex;gap:.7rem;align-items:flex-end;flex-wrap:wrap;margin:1rem 0}
+.progress-filter label{flex:1;min-width:min(100%,155px);margin:0}
+.progress-filter select{max-width:100%}
+.progress-filter .button{flex:0 0 auto}
+.progress-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:1rem;margin:1rem 0}
+.progress-metric{display:flex;flex-direction:column;gap:.6rem;min-width:0}
+.progress-metric p{margin:0;color:#285375;font-size:.9rem;font-weight:700}
+.progress-metric strong{font-size:clamp(1.55rem,3vw,2.2rem);color:#103b72;font-variant-numeric:tabular-nums}
+.progress-metric span{font-size:.88rem;line-height:1.45}
+.progress-change{color:#285375;font-weight:700}
+.progress-columns{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:1rem;align-items:start}
+.progress-section{margin:1rem 0;min-width:0}
+.progress-section h2{margin-top:0}
+.progress-subject,.progress-month{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.35rem .6rem;align-items:center;padding:.85rem 0;border-top:1px solid #e0e8f0;overflow-wrap:anywhere}
+.progress-subject span,.progress-section table small{display:block;color:#50657a;font-size:.85rem;margin:.2rem 0}
+.progress-subject p,.progress-month small{grid-column:1/-1;margin:0;color:#50657a;font-size:.85rem}
+.progress-meter{display:block;width:100%;height:.8rem;grid-column:1/-1;accent-color:#176b52}
+.progress-meter::-webkit-meter-bar{background:#e7edf4;border:0;border-radius:8px}
+.progress-meter::-webkit-meter-optimum-value{background:#176b52;border-radius:8px}
+.progress-meter::-moz-meter-bar{background:#176b52;border-radius:8px}
+.progress-attendance{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.progress-register{background:#f2f7fc;border:1px solid #e2eaf1;border-radius:.55rem;padding:1rem;min-width:0}
+.progress-register span{display:block;font-size:1.5rem;font-weight:700;color:#103b72;margin:.6rem 0}
+.progress-register p{font-size:.9rem;margin:0}
+.progress-pages{display:flex;gap:1rem;align-items:center;justify-content:center;flex-wrap:wrap}
+@media(max-width:760px){.progress-columns,.progress-attendance{grid-template-columns:1fr}.progress-filter label{min-width:min(100%,140px)}.progress-filter button{width:100%}.progress-section .table-wrap{overflow:auto}.progress-metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr))}}
