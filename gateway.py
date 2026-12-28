@@ -7,6 +7,7 @@ from urllib.request import Request, build_opener, HTTPRedirectHandler
 import click
 from flask import abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user
+from parent_scope import selected_child
 BASES={"sandbox":"https://cybqa.pesapal.com/pesapalv3/api/","live":"https://pay.pesapal.com/v3/api/"}
 HOSTS={"sandbox":"cybqa.pesapal.com","live":"pay.pesapal.com"}
 class GatewayError(Exception): pass
@@ -69,7 +70,7 @@ def install_gateway(app,db,User,roles_required,csrf):
         payer=db.relationship(User)
     models["OnlinePayment"]=OnlinePayment
     def allowed(fee):
-        return current_user.role=="admin" or (current_user.role=="learner" and fee.learner_id==current_user.id and app.extensions["ageb_admission_bill_allowed"](current_user,fee)) or (current_user.role=="parent" and fee.learner.active and fee.learner.approved and db.session.get(ParentLink,(current_user.id,fee.learner_id)) is not None)
+        return current_user.role=="admin" or (current_user.role=="learner" and fee.learner_id==current_user.id and app.extensions["ageb_admission_bill_allowed"](current_user,fee)) or (current_user.role=="parent" and fee.learner.role=="learner" and fee.learner.active and fee.learner.approved and db.session.get(ParentLink,(current_user.id,fee.learner_id)) is not None)
     def audit(action,payer_id): db.session.add(Audit(actor_id=payer_id,action=action))
     @app.context_processor
     def context():
@@ -77,11 +78,12 @@ def install_gateway(app,db,User,roles_required,csrf):
     @app.post("/tuition/checkout")
     @roles_required("learner","parent")
     def online_checkout():
+        _, child = selected_child(User, ParentLink)
         if not enabled() or (not current_user.approved and mode()!="live"): abort(400,description="Live online checkout is not configured.")
         try: fid=int(request.form.get("fee_id",""));amount=int(request.form.get("amount",""))
         except ValueError: abort(400)
         fee=Fee.query.filter_by(id=fid).with_for_update().first_or_404()
-        if not allowed(fee): abort(403)
+        if not allowed(fee) or (child and fee.learner_id != child.id): abort(403)
         if not 0<amount<=fee.amount-fee.paid: abort(400,description="Enter a valid outstanding amount.")
         if PaymentClaim.query.filter_by(fee_id=fid,status="Pending").first(): abort(400,description="Resolve pending manual references first.")
         pending=OnlinePayment.query.filter_by(fee_id=fid).filter(OnlinePayment.status.in_(["Initiating","Pending","Needs review"])).first()
@@ -99,7 +101,7 @@ def install_gateway(app,db,User,roles_required,csrf):
         except GatewayError:
             p.status="Needs review";db.session.commit()
             flash("Checkout could not be confirmed. Do not pay again until the school has checked the order.","danger")
-            return redirect(url_for("tuition_payments"))
+            return redirect(url_for("tuition_payments", child=child.id if child else None))
     def reconcile(ref,tracking):
         if not enabled() or not ref or len(ref)>50 or not tracking or len(tracking)>120: return False
         known=OnlinePayment.query.filter_by(reference=ref,tracking_id=tracking,mode=mode()).first()
