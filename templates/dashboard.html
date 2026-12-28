@@ -17,7 +17,7 @@
 <div class="grid">
 {% if current_user.role != 'parent' %}<article class="tile"><h3>Virtual classrooms</h3><p>Join live classes, open PDF notes and complete examinations.</p><a href="{{ url_for('classrooms') }}">Open classrooms →</a></article>{% endif %}
 <article class="tile"><h3>Timetable</h3><p>View weekly lessons and classroom schedules in Uganda time.</p><a href="{{ url_for('timetable') }}">Open timetable →</a></article>
-<article class="tile"><h3>{% if current_user.role == 'parent' %}My children's progress{% else %}Academic reports{% endif %}</h3><p>View released marks, attendance and printable report cards.</p><a href="{{ url_for('reports') }}">View reports →</a></article>
+<article class="tile"><h3>Academic performance</h3><p>Track released marks, comparisons, attendance and printable report cards.</p>{% if current_user.role == 'learner' %}<a href="{{ url_for('academic_progress',uid=current_user.id) }}">My performance →</a>{% else %}<a href="{{ url_for('reports') }}">View learner performance →</a>{% endif %}</article>
 {% if current_user.role=='admin' %}<article class="tile"><h3>Report card grades</h3><p>Approve an internal school grading scale for calculated report grades.</p><a href="{{ url_for('report_grades') }}">Manage grading scale →</a></article>{% endif %}
 {% if current_user.role != 'parent' %}<article class="tile"><h3>School library</h3><p>Find private PDF learning resources.</p><a href="{{ url_for('school_library') }}">Open library →</a></article>{% endif %}
 <article class="tile"><h3>School certificates</h3><p>Generate eligible completion certificates and verify issued records.</p><a href="{{ url_for('certificates') }}">Certificates →</a></article>

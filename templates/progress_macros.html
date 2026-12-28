@@ -1,0 +1,6 @@
+{% macro show_percent(value) -%}{% if value is not none %}{{ '%.1f'|format(value) }}%{% else %}—{% endif %}{%- endmacro %}
+{% macro mark_meter(value, label) -%}{% if value is not none %}<meter class="progress-meter" min="0" max="100" value="{{ value }}" aria-label="{{ label }} {{ '%.1f'|format(value) }} percent">{{ '%.1f'|format(value) }}%</meter>{% endif %}{%- endmacro %}
+{% macro registers(daily, live, daily_rate, live_rate) -%}
+<div class="progress-register"><strong>Daily register</strong><span>{{ show_percent(daily_rate) }}</span><p>{{ daily.get('Present',0) }} present · {{ daily.get('Absent',0) }} absent · {{ daily.get('Excused',0) }} excused</p></div>
+<div class="progress-register"><strong>Live lessons</strong><span>{{ show_percent(live_rate) }}</span><p>{{ live.get('Present',0) }} present · {{ live.get('Absent',0) }} absent · {{ live.get('Excused',0) }} excused · {{ live.get('Pending',0) }} pending</p></div>
+{%- endmacro %}
