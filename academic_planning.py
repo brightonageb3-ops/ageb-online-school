@@ -5,6 +5,7 @@ from collections import defaultdict, Counter
 from flask import abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 from class_routing import LEVEL_COURSE
+from parent_scope import selected_child
 
 EAT = timezone(timedelta(hours=3))
 
@@ -109,7 +110,9 @@ def install_academic_planning(app, db, User, Classroom, roles_required):
     @app.get("/timetable")
     @roles_required("admin", "teacher", "learner", "parent")
     def timetable():
-        rooms = allowed_rooms()
+        children, child = selected_child(User, ParentLink)
+        rooms = (app.extensions["ageb_class_routing"]["rooms_for_learner_ids"]([child.id])
+                 .order_by(Classroom.name).all() if child else allowed_rooms())
         today = local_today()
         selected = parse_day(request.args["week"], "week") if "week" in request.args else today
         monday = selected - timedelta(days=selected.weekday())
@@ -126,7 +129,7 @@ def install_academic_planning(app, db, User, Classroom, roles_required):
             groups[row.day].append(row)
         return render_template("timetable.html", rooms=rooms, dates=dates, groups=groups, today=today,
                                selected_room=rid, previous=monday-timedelta(days=7), following=monday+timedelta(days=7),
-                               manage=current_user.role in ("teacher","admin"))
+                               manage=current_user.role in ("teacher","admin"), children=children, child=child)
 
     @app.post("/timetable/create")
     @roles_required("admin", "teacher")
