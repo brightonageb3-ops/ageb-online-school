@@ -7,10 +7,22 @@ from qrcode.image.svg import SvgPathImage
 from flask import abort, flash, redirect, render_template, request, send_file, url_for
 from flask_login import current_user
 from parent_scope import selected_child
+from class_routing import CLASS_NAMES
+from sqlalchemy.orm import joinedload
 from werkzeug.utils import secure_filename
 from sqlalchemy.exc import IntegrityError
 
 SCHOOL_URL = "https://ageb-online-school.onrender.com"
+LIBRARY_TYPES = {
+    "textbook": "Textbook",
+    "notes": "Lesson notes",
+    "worksheet": "Worksheet",
+    "revision": "Revision guide",
+    "past-paper": "Past paper",
+    "reference": "Reference material",
+    "other": "Other PDF",
+}
+LIBRARY_PAGE_SIZE = 24
 
 
 def install_school_hub(app, db, User, Classroom, roles_required):
@@ -40,6 +52,19 @@ def install_school_hub(app, db, User, Classroom, roles_required):
         archived=db.Column(db.Boolean,nullable=False,default=False)
         created=db.Column(db.DateTime,nullable=False,server_default=db.func.now())
         room=db.relationship(Classroom)
+
+    # Additive metadata: older library PDFs remain valid without a detail row.
+    class LibraryDetails(db.Model):
+        __tablename__ = "library_details"
+        item_id = db.Column(db.Integer, db.ForeignKey("library_item.id", ondelete="CASCADE"), primary_key=True)
+        resource_type = db.Column(db.String(20), nullable=False, default="other", index=True)
+        topic = db.Column(db.String(120), nullable=False, default="")
+
+    class LibrarySaved(db.Model):
+        __tablename__ = "library_saved"
+        user_id = db.Column(db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), primary_key=True)
+        item_id = db.Column(db.Integer, db.ForeignKey("library_item.id", ondelete="CASCADE"), primary_key=True)
+        created = db.Column(db.DateTime, nullable=False, server_default=db.func.now())
 
     class Announcement(db.Model):
         __tablename__="announcement"
@@ -75,7 +100,7 @@ def install_school_hub(app, db, User, Classroom, roles_required):
         created=db.Column(db.DateTime,nullable=False,server_default=db.func.now())
         author=db.relationship(User)
 
-    models.update(SchoolCard=SchoolCard,LibraryItem=LibraryItem,Announcement=Announcement,
+    models.update(SchoolCard=SchoolCard,LibraryItem=LibraryItem,LibraryDetails=LibraryDetails,LibrarySaved=LibrarySaved,Announcement=Announcement,
                   ParentConversation=ParentConversation,ParentMessage=ParentMessage)
 
     def now(): return datetime.now(timezone.utc).replace(tzinfo=None)
@@ -105,7 +130,7 @@ def install_school_hub(app, db, User, Classroom, roles_required):
         return q.distinct().order_by(Classroom.name).all()
     def writable_room():
         raw=request.form.get("room_id","")
-        if raw=="" and current_user.role=="admin": return None
+        if raw in ("","school") and current_user.role=="admin": return None
         if not raw.isdigit(): abort(400,description="Select a classroom.")
         room=db.get_or_404(Classroom,int(raw))
         if not staff_owns(room): abort(403)
@@ -189,30 +214,82 @@ def install_school_hub(app, db, User, Classroom, roles_required):
         if current_user.role=="teacher" and staff_owns(item.room): return
         if current_user.role=="learner" and db.session.get(Enrollment,(item.room_id,current_user.id)): return
         abort(403)
+
+    def library_manager(iid, lock=False):
+        q=LibraryItem.query.filter_by(id=iid)
+        if lock: q=q.with_for_update()
+        item=q.first_or_404()
+        if not staff_owns(item.room): abort(403)
+        return item
+
+    def library_metadata():
+        kind=request.form.get("resource_type", "other")
+        if kind not in LIBRARY_TYPES: abort(400,description="Choose a valid resource type.")
+        return kind,value("topic",120,False)
+
     @app.get("/library")
     @roles_required("admin","teacher","learner")
     def school_library():
         rooms=scope_rooms()
         ids=[r.id for r in rooms]
-        q=LibraryItem.query.filter_by(archived=False)
+        manage=current_user.role in staff
+        view=request.args.get("view","catalog")
+        if view not in ("catalog","saved","archived"): abort(400)
+        if view=="archived" and not manage: abort(403)
+        q=LibraryItem.query.filter_by(archived=view=="archived")
         if current_user.role!="admin":
-            q=q.filter(db.or_(LibraryItem.room_id.is_(None),LibraryItem.room_id.in_(ids)))
-        # Apply filters only after restricting the query to accessible resources.
+            # Teachers may read shared resources, but cannot manage school-wide archives.
+            if view=="archived": q=q.filter(LibraryItem.room_id.in_(ids))
+            else: q=q.filter(db.or_(LibraryItem.room_id.is_(None),LibraryItem.room_id.in_(ids)))
+        if view=="saved":
+            q=q.filter(LibraryItem.id.in_(db.session.query(LibrarySaved.item_id).filter_by(user_id=current_user.id)))
+        # Every facet and result is derived only from the permitted rows.
         categories=[c for (c,) in q.with_entities(LibraryItem.category).distinct().order_by(LibraryItem.category).all()]
+        RoomClass=models["RoomClass"]
+        grades={r.room_id:r.grade for r in RoomClass.query.filter(RoomClass.room_id.in_(ids)).all()}
+        class_options=[(code,label) for code,label in CLASS_NAMES.items() if code in grades.values()]
+        q=q.outerjoin(LibraryDetails,LibraryDetails.item_id==LibraryItem.id).outerjoin(Classroom,Classroom.id==LibraryItem.room_id).outerjoin(RoomClass,RoomClass.room_id==LibraryItem.room_id)
         search=request.args.get("q","").strip()[:100]
         selected_room=request.args.get("room","")
         selected_category=request.args.get("category","")[:60]
+        selected_type=request.args.get("type","")
+        selected_class=request.args.get("grade","")
+        sort=request.args.get("sort","newest")
         if selected_room=="school":
             q=q.filter(LibraryItem.room_id.is_(None))
         elif selected_room:
-            try: rid=int(selected_room)
-            except ValueError: abort(400)
+            if not selected_room.isascii() or not selected_room.isdigit() or len(selected_room)>10: abort(400)
+            rid=int(selected_room)
             if rid not in ids: abort(403)
-            q=q.filter_by(room_id=rid)
-        if selected_category: q=q.filter_by(category=selected_category)
+            q=q.filter(LibraryItem.room_id==rid)
+        if selected_category: q=q.filter(LibraryItem.category==selected_category)
+        if selected_type:
+            if selected_type not in LIBRARY_TYPES: abort(400)
+            if selected_type=="other":
+                q=q.filter(db.or_(LibraryDetails.item_id.is_(None),LibraryDetails.resource_type=="other"))
+            else: q=q.filter(LibraryDetails.resource_type==selected_type)
+        if selected_class:
+            if selected_class not in CLASS_NAMES: abort(400)
+            q=q.filter(RoomClass.grade==selected_class)
         if search:
-            q=q.filter(db.or_(LibraryItem.title.ilike("%"+search+"%"),LibraryItem.category.ilike("%"+search+"%"),LibraryItem.description.ilike("%"+search+"%")))
-        return render_template("school_library.html",items=q.order_by(LibraryItem.created.desc(),LibraryItem.id.desc()).limit(200).all(),rooms=rooms,search=search,manage=current_user.role in staff,categories=categories,selected_room=selected_room,selected_category=selected_category)
+            # Treat user input as literal text, not a wildcard pattern.
+            pattern="%"+search.replace("!","!!").replace("%","!%").replace("_","!_")+"%"
+            q=q.filter(db.or_(*(column.ilike(pattern,escape="!") for column in
+                (LibraryItem.title,LibraryItem.category,LibraryItem.description,LibraryDetails.topic,Classroom.subject,Classroom.name))))
+        if sort=="title": q=q.order_by(db.func.lower(LibraryItem.title),LibraryItem.id)
+        elif sort=="newest": q=q.order_by(LibraryItem.created.desc(),LibraryItem.id.desc())
+        else: abort(400)
+        page_raw=request.args.get("page","1")
+        if not page_raw.isascii() or not page_raw.isdigit() or len(page_raw)>6 or int(page_raw)<1: abort(400)
+        # Don't load the deferred PDF blob while browsing; fetch it only for download.
+        page=q.options(joinedload(LibraryItem.room)).paginate(page=int(page_raw),per_page=LIBRARY_PAGE_SIZE,error_out=False)
+        if page.page>max(1,page.pages): abort(404)
+        item_ids=[item.id for item in page.items]
+        details={d.item_id:d for d in LibraryDetails.query.filter(LibraryDetails.item_id.in_(item_ids)).all()}
+        saved={r.item_id for r in LibrarySaved.query.filter(LibrarySaved.user_id==current_user.id,LibrarySaved.item_id.in_(item_ids)).all()}
+        filter_args=dict(view=view,q=search,room=selected_room,category=selected_category,type=selected_type,grade=selected_class,sort=sort)
+        return render_template("school_library.html",items=page.items,pagination=page,rooms=rooms,search=search,manage=manage,categories=categories,selected_room=selected_room,selected_category=selected_category,selected_type=selected_type,selected_class=selected_class,sort=sort,view=view,details=details,saved=saved,types=LIBRARY_TYPES,grades=grades,class_options=class_options,class_names=CLASS_NAMES,filter_args=filter_args)
+
     @app.post("/library/publish")
     @roles_required(*staff)
     def publish_library():
@@ -224,26 +301,80 @@ def install_school_hub(app, db, User, Classroom, roles_required):
         data=upload.read(5*1024*1024+1)
         if not safe.lower().endswith(".pdf") or not data.startswith(b"%PDF-") or len(data)>5*1024*1024:
             abort(400,description="Upload a PDF up to 5 MB.")
+        kind,topic=library_metadata()
         item=LibraryItem(owner_id=current_user.id,room_id=room.id if room else None,
                          title=value("title",150),category=value("category",60),
                          description=value("description",500,False),filename=safe[:-4][:140]+".pdf",pdf=data)
         db.session.add(item);db.session.flush()
+        db.session.add(LibraryDetails(item_id=item.id,resource_type=kind,topic=topic))
         log(f"Published library item {item.id}");db.session.commit()
         flash("Library material published.","success")
         return redirect(url_for("school_library"))
+
     @app.get("/library/<int:iid>/download")
     @roles_required("admin","teacher","learner")
     def library_download(iid):
         row=db.get_or_404(LibraryItem,iid);library_access(row)
-        return send_file(BytesIO(row.pdf),mimetype="application/pdf",as_attachment=True,download_name=row.filename,max_age=0)
+        response=send_file(BytesIO(row.pdf),mimetype="application/pdf",as_attachment=True,download_name=row.filename,max_age=0)
+        response.headers["Cache-Control"]="private, no-store"
+        return response
+
+    @app.route("/library/<int:iid>/edit",methods=["GET","POST"])
+    @roles_required(*staff)
+    def edit_library(iid):
+        item=library_manager(iid,lock=request.method=="POST")
+        detail=db.session.get(LibraryDetails,iid)
+        if request.method=="POST":
+            kind,topic=library_metadata()
+            item.title=value("title",150)
+            item.category=value("category",60)
+            item.description=value("description",500,False)
+            # Do not let editing widen the original classroom audience or replace the file.
+            if detail is None:
+                detail=LibraryDetails(item_id=iid);db.session.add(detail)
+            detail.resource_type,detail.topic=kind,topic
+            log(f"Edited library item {iid}");db.session.commit()
+            flash("Resource details updated. PDF and audience are unchanged.","success")
+            return redirect(url_for("school_library",view="archived" if item.archived else "catalog"))
+        return render_template("library_edit.html",item=item,detail=detail,types=LIBRARY_TYPES)
+
     @app.post("/library/<int:iid>/archive")
     @roles_required(*staff)
     def archive_library(iid):
-        row=db.get_or_404(LibraryItem,iid)
-        if not staff_owns(row.room): abort(403)
-        row.archived=True;log(f"Archived library item {iid}");db.session.commit()
+        row=library_manager(iid,lock=True)
+        if not row.archived:
+            row.archived=True;log(f"Archived library item {iid}");db.session.commit()
         flash("Material archived; learners can no longer download it.","success")
         return redirect(url_for("school_library"))
+
+    @app.post("/library/<int:iid>/restore")
+    @roles_required(*staff)
+    def restore_library(iid):
+        row=library_manager(iid,lock=True)
+        if request.form.get("confirm")!="yes": abort(400,description="Confirm permission to publish again.")
+        if row.archived:
+            row.archived=False;log(f"Restored library item {iid}");db.session.commit()
+        flash("Resource restored to its original audience.","success")
+        return redirect(url_for("school_library",view="archived"))
+
+    @app.post("/library/<int:iid>/save")
+    @roles_required("admin","teacher","learner")
+    def save_library(iid):
+        row=LibraryItem.query.filter_by(id=iid).with_for_update().first_or_404()
+        library_access(row)
+        action=request.form.get("action")
+        if action not in ("save","remove"): abort(400)
+        existing=db.session.get(LibrarySaved,(current_user.id,iid))
+        if action=="save" and existing is None:
+            db.session.add(LibrarySaved(user_id=current_user.id,item_id=iid))
+        elif action=="remove" and existing is not None:
+            db.session.delete(existing)
+        try: db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            abort(400,description="Your reading list changed. Refresh and try again.")
+        flash("Saved to your reading list." if action=="save" else "Removed from your reading list.","success")
+        return redirect(url_for("school_library",view="saved" if request.form.get("view")=="saved" else "catalog"))
 
     def post_visible(row,ids):
         if row.archived: return False
