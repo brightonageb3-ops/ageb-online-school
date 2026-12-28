@@ -19,6 +19,8 @@
     </form>
     <p class="muted">Your first join attempt is logged. Your teacher confirms actual attendance.</p>
     {% endif %}
+    <p><a class="button secondary" href="{{ url_for('live_companion',rid=room.id) }}">Open interactive lesson companion</a></p>
+    <p class="muted">Shared lesson notes, raise-hand requests and teacher-only questions. Use it alongside Meet or for low-data text participation.</p>
     {% if manage %}
     <ol class="live-instructions">
       <li>Allow your camera and microphone in Meet; admit only your enrolled learners.</li>

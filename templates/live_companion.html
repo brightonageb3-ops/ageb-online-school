@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Interactive live lesson | AGEB{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static',filename='css/live-companion.css') }}">
+<a href="{{ url_for('classroom',rid=room.id) }}">← Back to classroom</a>
+<div class="companion" data-companion data-state-url="{{ url_for('live_companion_state',rid=room.id) }}" data-lesson-id="{{ lesson.id }}" data-manage="{{ 'yes' if manage else 'no' }}" data-csrf="{{ csrf_token() }}">
+  <header class="companion-header">
+    <div><p class="muted">{{ room.name }} · {{ room.subject }}</p><h1>{{ live.topic }}</h1><p>Teacher: <strong>{{ live.host.full_name }}</strong> · Joining closes {{ ends }}</p></div>
+    <div class="companion-actions"><a class="button" href="{{ url_for('live_join',rid=room.id) }}">Open video lesson</a>
+      {% if manage %}<a href="{{ url_for('teaching_whiteboard',rid=room.id) }}" class="button secondary">Drawing whiteboard</a>{% endif %}
+      <button class="button secondary" type="button" data-refresh>Refresh notes</button></div>
+  </header>
+  <p class="muted companion-status" role="status" data-status>Shared notes refresh while this page is visible. Video and audio remain in Google Meet.</p>
+  <div class="companion-ended tile" hidden data-ended><h2>Live lesson closed</h2><p>The teacher has closed this lesson, or a new lesson has started.</p><a class="button" href="{{ url_for('classroom',rid=room.id) }}">Return to classroom</a></div>
+  <div class="companion-grid" data-content>
+    <section class="tile companion-board">
+      <h2>Shared lesson notes</h2>
+      <p class="companion-paper" data-board>{{ state.board or 'Your teacher has not published notes yet.' }}</p>
+      {% if manage %}
+      <form method="post" class="companion-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="lesson_id" value="{{ lesson.id }}">
+        <input type="hidden" name="action" value="publish">
+        <input type="hidden" name="revision" value="{{ state.revision }}">
+        <label for="board-edit">Write an explanation, example or instruction for the class</label>
+        <textarea id="board-edit" name="board" maxlength="3000" rows="7">{{ draft if draft is not none else state.board }}</textarea>
+        <p class="muted">Your notes are visible to enrolled learners while this lesson is open. Leave blank to clear the board.</p>
+        <button class="button" type="submit">Publish notes to learners</button>
+      </form>
+      {% else %}<p class="muted">Follow the notes even if your video connection is weak.</p>{% endif %}
+    </section>
+    <section class="tile companion-participation">
+      {% if manage %}
+      <h2>Participation requests</h2>
+      <p class="muted">Only classroom staff see these requests. Answer in the lesson or on the shared board; avoid publishing learner names or personal information.</p>
+      <div data-queue>
+      {% for item in state.queue %}
+        <article class="companion-request"><h3>{{ item.name }}</h3>
+          {% if item.hand %}<p>Hand raised</p>
+          <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="lesson_id" value="{{ lesson.id }}"><input type="hidden" name="learner_id" value="{{ item.id }}"><button class="button secondary" name="action" value="lower">Acknowledge hand</button></form>{% endif %}
+          {% if item.pending %}<p class="companion-question">{{ item.question }}</p>
+          <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="lesson_id" value="{{ lesson.id }}"><input type="hidden" name="learner_id" value="{{ item.id }}"><button class="button secondary" name="action" value="answer">Mark addressed</button></form>{% endif %}
+        </article>
+      {% else %}<p class="muted">No pending requests.</p>{% endfor %}
+      </div>
+      <p><a href="{{ url_for('live_attendance_register',rid=room.id) }}">Review attendance →</a></p>
+      {% else %}
+      <h2>Your participation</h2>
+      <p data-checkin>{{ 'Check-in recorded. Your teacher confirms attendance.' if state.mine.checked_in else 'Check in when you are ready to participate.' }}</p>
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="lesson_id" value="{{ lesson.id }}">
+        <button class="button secondary" name="action" value="checkin" data-checkin-button {% if state.mine.checked_in %}disabled{% endif %}>Check in to lesson</button>
+      </form>
+      <div class="companion-rule"></div>
+      <p data-hand>{{ 'Your hand is raised.' if state.mine.hand else 'Your hand is not raised.' }}</p>
+      <form method="post" class="companion-actions">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="lesson_id" value="{{ lesson.id }}">
+        <button class="button" name="action" value="raise" data-raise {% if state.mine.hand %}disabled{% endif %}>Raise hand</button>
+        <button class="button secondary" name="action" value="lower" data-lower {% if not state.mine.hand %}disabled{% endif %}>Lower hand</button>
+      </form>
+      <div class="companion-rule"></div>
+      <h3>Ask your teacher</h3>
+      <p class="muted">Only managing staff can see your question. Do not include contact details or other private information.</p>
+      <div data-own-question {% if not state.mine.question %}hidden{% endif %}>
+        <p class="companion-question" data-question-text>{{ state.mine.question }}</p>
+        <p class="muted" data-question-status>{{ 'Waiting for the teacher' if state.mine.pending else 'Teacher marked this question addressed' }}</p>
+      </div>
+      <form method="post" data-withdraw {% if not state.mine.pending %}hidden{% endif %}>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="lesson_id" value="{{ lesson.id }}">
+        <button class="button secondary" name="action" value="withdraw">Withdraw question</button>
+      </form>
+      <form method="post" class="companion-form" data-question-form {% if state.mine.pending %}hidden{% endif %}>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="lesson_id" value="{{ lesson.id }}"><input type="hidden" name="action" value="question">
+        <label for="ask-teacher">Your question</label>
+        <textarea id="ask-teacher" name="question" maxlength="500" required rows="3"></textarea>
+        <button class="button" type="submit">Send to teacher</button>
+      </form>
+      {% endif %}
+    </section>
+  </div>
+  <noscript><p class="muted">Use your browser's refresh button to see updates.</p></noscript>
+</div>
+<script src="{{ url_for('static',filename='js/live-companion.js') }}" defer></script>
+{% endblock %}

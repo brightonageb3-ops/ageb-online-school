@@ -100,8 +100,10 @@ def install_live_classrooms(app, db, User, Classroom, roles_required):
     def close_history(rid):
         # Retain history; expiration closes the joining window, never the Meet call.
         now = utc_now()
-        for lesson in LiveLessonRecord.query.filter_by(room_id=rid,closed_at=None).all():
+        lessons = LiveLessonRecord.query.filter_by(room_id=rid,closed_at=None).all()
+        for lesson in lessons:
             lesson.closed_at = min(now,lesson.expires)
+        app.extensions["ageb_live_companion_purge"]([lesson.id for lesson in lessons])
 
     def close(rid):
         close_history(rid)
@@ -264,3 +266,8 @@ def install_live_classrooms(app, db, User, Classroom, roles_required):
             flash(f"Saved attendance; {updated} learner record(s) changed.","success")
             return redirect(url_for("live_attendance_review",rid=rid,lid=lid))
         return render_template("live_attendance_review.html",room=room,lesson=lesson,rows=rows,now=utc_now())
+
+
+    from live_companion import install_live_companion
+    install_live_companion(app, db, User, roles_required, room_for, access,
+                           can_manage, active, history_for, utc_now)
