@@ -6,6 +6,7 @@ import qrcode
 from qrcode.image.svg import SvgPathImage
 from flask import abort, flash, redirect, render_template, request, send_file, url_for
 from flask_login import current_user
+from parent_scope import selected_child
 from werkzeug.utils import secure_filename
 from sqlalchemy.exc import IntegrityError
 
@@ -100,7 +101,7 @@ def install_school_hub(app, db, User, Classroom, roles_required):
         elif role=="parent":
             q=(q.join(Enrollment).join(User,Enrollment.learner_id==User.id)
                .join(ParentLink,ParentLink.learner_id==User.id)
-               .filter(ParentLink.parent_id==current_user.id,User.active.is_(True),User.approved.is_(True)))
+               .filter(ParentLink.parent_id==current_user.id,User.role=="learner",User.active.is_(True),User.approved.is_(True)))
         return q.distinct().order_by(Classroom.name).all()
     def writable_room():
         raw=request.form.get("room_id","")
@@ -253,7 +254,10 @@ def install_school_hub(app, db, User, Classroom, roles_required):
     @app.get("/announcements")
     @roles_required(*everyone)
     def announcements():
-        rooms=scope_rooms();ids=[r.id for r in rooms]
+        children, child = selected_child(User, ParentLink)
+        rooms = (Classroom.query.join(Enrollment).filter(Enrollment.learner_id == child.id)
+                 .order_by(Classroom.name).all() if child else scope_rooms())
+        ids=[r.id for r in rooms]
         q=Announcement.query.filter_by(archived=False)
         if current_user.role!="admin":
             q=q.filter(db.or_(Announcement.room_id.is_(None),Announcement.room_id.in_(ids)))
@@ -261,7 +265,7 @@ def install_school_hub(app, db, User, Classroom, roles_required):
                 q=q.filter(db.or_(Announcement.room_id.is_not(None),Announcement.audience.in_(("all","teacher"))))
             else: q=q.filter(Announcement.audience.in_(("all",current_user.role)))
         rows=[r for r in q.order_by(Announcement.created.desc(),Announcement.id.desc()).limit(200).all() if post_visible(r,ids)]
-        return render_template("announcements.html",rows=rows,rooms=rooms,manage=current_user.role in staff)
+        return render_template("announcements.html",rows=rows,rooms=rooms,manage=current_user.role in staff, children=children, child=child)
     @app.post("/announcements/publish")
     @roles_required(*staff)
     def publish_announcement():
@@ -291,22 +295,26 @@ def install_school_hub(app, db, User, Classroom, roles_required):
         if not context_valid(thread.parent,thread.learner,thread.room): return False
         return (current_user.role=="parent" and thread.parent_id==current_user.id) or (
             current_user.role=="teacher" and thread.room.created_by_id==current_user.id)
-    def choices():
+    def choices(uid=None):
         q=(db.session.query(ParentLink,Enrollment,Classroom)
             .join(Enrollment,Enrollment.learner_id==ParentLink.learner_id)
             .join(Classroom,Classroom.id==Enrollment.room_id))
         if current_user.role=="parent": q=q.filter(ParentLink.parent_id==current_user.id)
         elif current_user.role=="teacher": q=q.filter(Classroom.created_by_id==current_user.id)
+        if uid is not None: q=q.filter(ParentLink.learner_id==uid)
         return [(link,room) for link,enrol,room in q.order_by(Classroom.name).all()
                 if context_valid(link.parent,link.learner,room)]
     @app.get("/parent-messages")
     @roles_required("admin","teacher","parent")
     def parent_messages():
+        children, child = selected_child(User, ParentLink)
         q=ParentConversation.query
         if current_user.role=="parent": q=q.filter_by(parent_id=current_user.id)
         elif current_user.role=="teacher": q=q.join(Classroom).filter(Classroom.created_by_id==current_user.id)
+        if child: q=q.filter(ParentConversation.learner_id==child.id)
         rows=[t for t in q.order_by(ParentConversation.updated.desc()).all() if can_read_thread(t)]
-        return render_template("parent_messages.html",rows=rows,choices=choices())
+        return render_template("parent_messages.html",rows=rows,choices=choices(child.id if child else None),
+                               children=children,child=child)
     @app.post("/parent-messages/start")
     @roles_required("admin","teacher","parent")
     def start_parent_message():
