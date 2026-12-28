@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block title %}Edit library resource | AGEB{% endblock %}{% block content %}
+<p><a href="{{ url_for('school_library',view='archived' if item.archived else 'catalog') }}">← Digital library</a></p>
+<h1>Edit resource details</h1><section class="tile lib-edit"><p><strong>PDF:</strong> {{ item.filename }}</p><p><strong>Audience:</strong> {{ item.room.name if item.room else 'All approved learners and staff' }}{% if item.archived %} · Archived{% endif %}</p><p class="muted">Editing details does not change the PDF or who can see it.</p>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="lib-fields">
+<label>Title<input name="title" maxlength="150" value="{{ item.title }}" required></label>
+<label>Resource type<select name="resource_type">{% for code,label in types.items() %}<option value="{{ code }}" {% if (detail.resource_type if detail else 'other')==code %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<label>Subject or category<input name="category" maxlength="60" value="{{ item.category }}" required></label>
+<label>Topic<input name="topic" maxlength="120" value="{{ detail.topic if detail else '' }}"></label></div>
+<label>Description<textarea name="description" maxlength="500" rows="4">{{ item.description }}</textarea></label><button class="button">Save changes</button></form></section>
+{% endblock %}
