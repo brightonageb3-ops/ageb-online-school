@@ -402,6 +402,8 @@ from study_assistant import install_study_assistant
 install_study_assistant(app, db, User, Classroom, roles_required)
 from academic_progress import install_academic_progress
 install_academic_progress(app, db, User, Classroom, roles_required)
+from parent_portal import install_parent_portal
+install_parent_portal(app, db, User, Classroom, roles_required)
 from staff_mfa import install_staff_mfa
 install_staff_mfa(app, db, User, roles_required)
 
