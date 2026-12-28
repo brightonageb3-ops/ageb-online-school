@@ -40,7 +40,7 @@
       </article>
     </div>
     <p class="muted parent-note">Attendance rates exclude pending and excused entries. A dash means there is no qualifying data.</p>
-    <div class="parent-actions"><a class="button secondary" href="{{ url_for('report_card',uid=child.id,start=start.isoformat(),end=today.isoformat()) }}">Printable report card</a><a class="button secondary" href="{{ url_for('report',uid=child.id) }}">Marks &amp; attendance records</a></div>
+    <div class="parent-actions"><a class="button secondary" href="{{ url_for('report_card',uid=child.id,start=start.isoformat(),end=today.isoformat()) }}">Printable report card</a><a class="button secondary" href="{{ url_for('report',uid=child.id) }}">Marks &amp; attendance records</a><a class="button secondary" href="{{ url_for('lesson_attendance',child=child.id) }}">Lesson-by-lesson attendance</a></div>
   </section>
 
   <section id="parent-lessons" aria-labelledby="parent-lessons-heading" class="parent-section">

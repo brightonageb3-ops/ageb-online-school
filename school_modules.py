@@ -211,6 +211,15 @@ def install(app, db, User, Classroom, roles_required):
         db.session.commit()
         flash("Lesson published.", "success")
         return redirect(url_for("classroom", rid=rid))
+    @app.get("/lessons/<int:lid>/lite")
+    @roles_required("admin","teacher","learner")
+    def lesson_lite(lid):
+        lesson=db.get_or_404(Lesson,lid)
+        room=room_for(lesson.room_id)
+        access(room)
+        return render_template("lesson_lite.html",lesson=lesson,room=room,partner=False,
+                               back=url_for("classroom",rid=room.id))
+
     @app.get("/lessons/<int:lid>/download")
     @roles_required("admin","teacher","learner")
     def lesson_download(lid):

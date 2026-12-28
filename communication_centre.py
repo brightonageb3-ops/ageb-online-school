@@ -196,6 +196,8 @@ def install_communication_centre(app, db, User, Classroom, roles_required):
                 add("question", row.id, title + row.subject, row.room.name,
                     row.replied_at or row.created, url_for("academic_question", qid=row.id), row.replied_at)
 
+        if role in STAFF:
+            items.extend(app.extensions.get("ageb_delivery_notifications", lambda: [])())
         # Upcoming deadlines appear in chronological order; recent notices newest first.
         items.sort(key=lambda item: (not item["urgent"],
                                      item["kind"] in ("lesson", "assessment"),

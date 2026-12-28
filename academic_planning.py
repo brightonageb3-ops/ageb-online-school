@@ -166,6 +166,9 @@ def install_academic_planning(app, db, User, Classroom, roles_required):
         if request.method == "POST":
             title,day,start,end = schedule_input()
             check_conflict(room,day,start,end,exclude=sid)
+            row = ScheduleEntry.query.filter_by(id=sid).populate_existing().with_for_update().first_or_404()
+            if row.cancelled or row.day < local_today() or app.extensions.get("ageb_schedule_attendance_exists", lambda sid: False)(sid):
+                abort(400, description="A recorded, cancelled or past period cannot be edited.")
             row.title,row.day,row.start_time,row.end_time=title,day,start,end
             log(f"Edited scheduled lesson {sid}")
             db.session.commit()
@@ -177,7 +180,11 @@ def install_academic_planning(app, db, User, Classroom, roles_required):
     @roles_required("admin","teacher")
     def schedule_cancel(sid):
         row=db.get_or_404(ScheduleEntry,sid)
-        owned_room(row.room_id)
+        room = owned_room(row.room_id)
+        User.query.filter_by(id=room.created_by_id).with_for_update().first_or_404()
+        row = ScheduleEntry.query.filter_by(id=sid).populate_existing().with_for_update().first_or_404()
+        if app.extensions.get("ageb_schedule_attendance_exists", lambda sid: False)(sid):
+            abort(400, description="A period with recorded attendance cannot be cancelled.")
         if row.day < local_today(): abort(400, description="Past lessons cannot be cancelled.")
         if not row.cancelled:
             row.cancelled=True

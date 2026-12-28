@@ -140,6 +140,8 @@ def install_learner_management(app, db, User, Classroom, roles_required):
             # Remove dependencies before the user record. Role guard prevents staff deletion.
             if "AdmissionCase" in models:
                 models["AdmissionCase"].query.filter_by(user_id=uid).delete(synchronize_session=False)
+            if "ScheduledLessonAttendance" in models:
+                models["ScheduledLessonAttendance"].query.filter_by(learner_id=uid).delete(synchronize_session=False)
             if "LibrarySaved" in models:
                 models["LibrarySaved"].query.filter_by(user_id=uid).delete(synchronize_session=False)
             for key, field in (("NotificationRead", "user_id"), ("AcademicQuestion", "learner_id")):

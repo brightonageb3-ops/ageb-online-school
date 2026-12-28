@@ -153,9 +153,11 @@ def install_teacher_coordination(app, db, User, Classroom, roles_required):
         except (ValueError, OverflowError):
             abort(400, description=f"Use future Uganda times within 60 days, at most {max_hours} hours.")
 
-    def booking_conflict(uid, starts, ends):
-        return A.query.join(R).filter(A.teacher_id == uid, A.status == "scheduled",
-                                      R.starts < ends, R.ends > starts).first() is not None
+    def booking_conflict(uid, starts, ends, exclude=None):
+        query = A.query.join(R).filter(A.teacher_id == uid, A.status == "scheduled", R.starts < ends, R.ends > starts)
+        if exclude is not None:
+            query = query.filter(A.request_id != exclude)
+        return query.first() is not None
 
     def timetable_conflict(uid, starts, ends):
         lo, hi = [v.replace(tzinfo=timezone.utc).astimezone(EAT) for v in (starts, ends)]
@@ -167,13 +169,14 @@ def install_teacher_coordination(app, db, User, Classroom, roles_required):
                 return True
         return False
 
-    def eligible(profile, booking):
+    def eligible(profile, booking, starts=None, ends=None, exclude=None):
+        starts, ends = starts or booking.starts, ends or booking.ends
         return (profile.status == "verified" and profile.subject == booking.subject and profile.grade == booking.grade
                 and can_teach(profile.teacher, booking.grade)
                 and V.query.filter(V.teacher_id == profile.teacher_id, V.cancelled.is_(False),
-                                   V.starts <= booking.starts, V.ends >= booking.ends).first() is not None
-                and not booking_conflict(profile.teacher_id, booking.starts, booking.ends)
-                and not timetable_conflict(profile.teacher_id, booking.starts, booking.ends))
+                                   V.starts <= starts, V.ends >= ends).first() is not None
+                and not booking_conflict(profile.teacher_id, starts, ends, exclude)
+                and not timetable_conflict(profile.teacher_id, starts, ends))
 
     def candidates(booking):
         if booking.status != "pending" or booking.starts <= now() or booking.school.status != "approved":
@@ -191,11 +194,20 @@ def install_teacher_coordination(app, db, User, Classroom, roles_required):
         # if the assigned teacher or their credential is no longer approved.
         if assignment.status == "delivered":
             return True
+        if app.extensions.get("ageb_delivery_blocked", lambda rid: False)(assignment.request_id):
+            return False
         profile = db.session.get(P, assignment.profile_id)
         return bool(profile and profile.status == "verified" and
                     can_teach(assignment.teacher, assignment.booking.grade))
 
+    app.extensions["ageb_specialist_ops"] = dict(eligible=eligible, can_teach=can_teach,
+        lock_school=lock_school, lock_user=lock_user, membership=membership)
     app.extensions["ageb_specialist_lesson_allowed"] = assignment_allowed
+
+    def delivery_event(booking, teacher_id, kind):
+        hook = app.extensions.get("ageb_delivery_event")
+        if hook:
+            hook(booking, teacher_id, kind)
     app.extensions["ageb_specialist_teacher_conflict"] = booking_conflict
     app.extensions["ageb_specialist_is_coordinated"] = lambda lid: A.query.filter_by(lesson_id=lid).first() is not None
     app.jinja_env.globals["specialist_nav_allowed"] = lambda: current_user.is_authenticated and (
@@ -354,6 +366,7 @@ def install_teacher_coordination(app, db, User, Classroom, roles_required):
         db.session.add(Grant(lesson_id=lesson.id, school_id=booking.school_id))
         db.session.add(A(request_id=rid, profile_id=profile.id, teacher_id=teacher.id, lesson_id=lesson.id))
         booking.status = "assigned"
+        delivery_event(booking, teacher.id, "assigned")
         audit(f"Specialist request {rid} assigned to teacher {teacher.id}")
         return finish("Teacher assigned. The lesson is published to the requesting school and exact class.")
 
@@ -373,6 +386,7 @@ def install_teacher_coordination(app, db, User, Classroom, roles_required):
                 abort(400)
             assignment.status, assignment.lesson.archived, booking.status = "cancelled", True, "cancelled"
             assignment.lesson.meeting_url = None
+            delivery_event(booking, assignment.teacher_id, "cancelled")
         else:
             abort(400)
         audit(f"Specialist request {rid} {booking.status}")
@@ -387,6 +401,8 @@ def install_teacher_coordination(app, db, User, Classroom, roles_required):
         else:
             lock_user(assignment.teacher_id)
         assignment = A.query.filter_by(request_id=rid).populate_existing().with_for_update().first_or_404()
+        if current_user.role != "admin" and assignment.teacher_id != current_user.id:
+            abort(404)
         if assignment.status != "scheduled" or not assignment_allowed(assignment.lesson_id) or assignment.booking.school.status != "approved":
             abort(400, description="This assignment is not active.")
         return assignment
@@ -400,6 +416,7 @@ def install_teacher_coordination(app, db, User, Classroom, roles_required):
         assignment.lesson.meeting_url = meet_link(request.form.get("meeting_url", ""))
         if "notes" in request.form:
             assignment.lesson.notes = field("notes", 10000)
+        delivery_event(assignment.booking, assignment.teacher_id, "ready")
         audit(f"Specialist meeting prepared for request {rid}")
         return finish("Meeting link saved. Learners can join during the published period.")
 
@@ -410,6 +427,7 @@ def install_teacher_coordination(app, db, User, Classroom, roles_required):
         if assignment.booking.ends > now() or request.form.get("confirm") != "yes":
             abort(400)
         assignment.status = "delivered"
+        delivery_event(assignment.booking, assignment.teacher_id, "delivered")
         audit(f"Specialist request {rid} marked delivered")
         return finish("Lesson marked delivered. This is not proof of attendance.")
 

@@ -1,0 +1,15 @@
+# Stage 21A — Smart Lesson Delivery and Attendance
+AGEB ONLINE SCHOOL · Education Without Limits.
+
+## Operations
+- Admin: Teacher coordination → Lesson delivery. See scheduled, delivered, cancelled, needs-attention and recorded attendance totals for up to 150 recent/upcoming specialist assignments.
+- Assigned teacher can flag unavailability (generic scheduling reason). New portal joins pause and meeting URL is cleared. Admin, requesting school and exact-class learners receive scoped in-app updates. Existing external links already opened cannot be revoked by AGEB.
+- Admin can preview a revised Uganda-time period, find available verified exact-class specialists, and explicitly approve a substitute/reschedule. The change must be more than ten minutes before both original and revised starts and have no existing progress; the system rechecks subject, class, teacher eligibility, availability and school/teacher timetable overlaps under locks. The host needs to set a fresh Meet link. After the join window opens, cancel and create a new request rather than overwriting an existing lesson and progress.
+- The requesting coordinator or AGEB administrator records individual Present/Late/Absent/Excused after the specialist lesson is marked delivered. Missing marks are not classified as absences. Specialist teachers see counts, not a cross-school named learner roster; learners can see their own confirmed marks.
+- Regular AGEB classroom teachers/admin use **Lesson attendance** to mark completed non-cancelled timetable periods for enrolled, active and approved learners in the exact class. Recorded periods cannot be edited or cancelled. This is separate from the existing daily attendance system. Learners and verified, linked AGEB parents can see current authorized period records; parent access for partner-school accounts has not been added (partner coordinators supervise their school records).
+- In-app alerts: partner member Lesson alerts shows upcoming shared lessons and specialist change events, with read status. Staff coordination alerts also appear in the existing notification centre. Unavailability, rescheduling, substitution, cancellation, host link preparation and delivery create events; only eligible recipients can retrieve notices. Existing regular AGEB lesson reminders continue unchanged. No new email or SMS/WhatsApp alert jobs are sent.
+- Low-data view: text, small stylesheet, no website images or scripts, optional PDF downloads and existing secure live/practice actions. Does not replace a video call or offer offline access; normal Google Meet limits and data costs apply.
+- Staff confirm actual attendance from observed/verified participation. Meeting-link openings and learner material reviews remain distinct from confirmed marks.
+
+## Deployment
+Four additive tables using existing initialization: delivery_issue, delivery_event, delivery_partner_attendance, delivery_schedule_attendance. No schema drops, environment changes or new paid services. Preserve existing records. Keep verified production backups under the school's normal process.
