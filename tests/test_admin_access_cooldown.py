@@ -1,4 +1,4 @@
-"""Regression tests: legitimate admin access during a password cooldown only."""
+"""Regression tests: confirmed member access during a password cooldown."""
 import time
 import unittest
 from types import SimpleNamespace
@@ -7,7 +7,7 @@ import stage18
 import test_school
 from test_school import app, db, User
 
-class AdminAccessTests(unittest.TestCase):
+class ConfirmedAccessTests(unittest.TestCase):
     setUp = test_school.SchoolTest.setUp
     tearDown = test_school.SchoolTest.tearDown
     csrf = test_school.SchoolTest.csrf
@@ -29,11 +29,29 @@ class AdminAccessTests(unittest.TestCase):
             self.c=app.test_client()
             self.post("/login", {"email":"admin@example.com","password":"wrong"}, "/login",200)
 
-    def test_other_roles_still_locked(self):
+    def test_other_confirmed_roles_can_sign_in(self):
         start=int(time.time())//900*900+10
         with patch.object(stage18,"time",SimpleNamespace(time=lambda:start)):
             for who in ("teacher","learner","parent"):
                 self.lock(who)
+                self.post("/login", {"email":who+"@example.com","password":"TestPassword!123"}, "/login")
+                self.assertEqual(self.c.get("/dashboard").status_code,200)
+                self.assertEqual(self.c.get("/admin/users").status_code,403)
+                self.c=app.test_client()
+                self.post("/login", {"email":who+"@example.com","password":"wrong"}, "/login",200)
+
+    def test_disabled_and_unapproved_members_not_exempt(self):
+        start=int(time.time())//900*900+10
+        with patch.object(stage18,"time",SimpleNamespace(time=lambda:start)):
+            for who in ("teacher","learner","parent"):
+                self.lock(who)
+                user=db.session.get(User,self.ids[who])
+                user.active=False
+                db.session.commit()
+                self.post("/login", {"email":who+"@example.com","password":"TestPassword!123"}, "/login",429)
+                user.active=True
+                user.approved=False
+                db.session.commit()
                 self.post("/login", {"email":who+"@example.com","password":"TestPassword!123"}, "/login",429)
                 self.assertEqual(self.c.get("/dashboard").status_code,302)
 
