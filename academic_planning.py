@@ -93,6 +93,9 @@ def install_academic_planning(app, db, User, Classroom, roles_required):
             ScheduleEntry.cancelled.is_(False), ScheduleEntry.start_time < end, ScheduleEntry.end_time > start))
         if exclude is not None:
             q = q.filter(ScheduleEntry.id != exclude)
+        conflict = app.extensions.get("ageb_specialist_teacher_conflict")
+        if conflict and conflict(room.created_by_id, *[datetime.combine(day, t, tzinfo=EAT).astimezone(timezone.utc).replace(tzinfo=None) for t in (start, end)]):
+            abort(400, description="That time overlaps a specialist school lesson for this teacher.")
         if q.first():
             abort(400, description=f"That time overlaps an existing lesson for this classroom manager on {day.isoformat()}.")
 
