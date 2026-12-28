@@ -142,6 +142,9 @@ def install_learner_management(app, db, User, Classroom, roles_required):
                 models["AdmissionCase"].query.filter_by(user_id=uid).delete(synchronize_session=False)
             if "LibrarySaved" in models:
                 models["LibrarySaved"].query.filter_by(user_id=uid).delete(synchronize_session=False)
+            for key, field in (("NotificationRead", "user_id"), ("AcademicQuestion", "learner_id")):
+                if key in models:
+                    models[key].query.filter_by(**{field: uid}).delete(synchronize_session=False)
             if "TimedAttempt" in models:
                 models["TimedAttempt"].query.filter_by(learner_id=uid).delete(synchronize_session=False)
             for key, field in (("Submission", "learner_id"), ("Attendance", "learner_id"),
