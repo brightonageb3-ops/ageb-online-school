@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% block title %}Prepare study guide | AGEB{% endblock %}{% block content %}
+<link rel="stylesheet" href="{{ url_for('static',filename='css/study-assistant.css') }}">
+<a href="{{ url_for('revision_cards',rid=room.id) }}">← Teacher revision cards</a>
+<h1>Prepare a study guide</h1><p>{{ room.name }} · {{ room.subject }}</p>
+<section class="tile">
+<p>Start with a built-in lesson or an optional AI draft. Only published, teacher-reviewed revision cards become visible to enrolled learners.</p>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label for="study-topic">Curriculum topic<select id="study-topic" name="topic" required><option value="">Choose a topic</option>{% for level in levels %}<optgroup label="{{ level }}">{% for slug,t in topics.items() if t.level==level %}<option value="{{ slug }}" {% if selected==slug %}selected{% endif %}>{{ t.subject }} — {{ t.title }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+{% if ai_ready %}<p class="muted">Optional AI drafts share the existing school-wide daily AI limit. Only the selected generic catalogue topic, level and task are sent. The provider may charge for requests.</p><label class="checkline"><input type="checkbox" name="confirm" value="yes"> I am authorised to use the school's AI service and will review the draft for suitability.</label>{% else %}<p class="muted">AI drafting is not activated. Built-in study guides are available without an API key.</p>{% endif %}
+<div class="study-actions"><button class="button secondary" name="mode" value="free">Prepare built-in guide</button>{% if ai_ready %}<button class="button" name="mode" value="ai">Generate AI draft</button>{% endif %}</div>
+</form></section>
+{% if draft is not none %}
+<section class="tile study-draft"><h2>{{ draft_kind }}</h2><p>Read the complete text. Correct mistakes, ensure it suits this class and remove any unsuitable or private content before publishing. It is not saved until you publish.</p>
+<form method="post" action="{{ url_for('revision_cards',rid=room.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Topic<input name="topic" required maxlength="120" value="{{ topic.title }}"></label>
+<label>Question or study objective<textarea name="question" required maxlength="500" rows="2">Explain {{ topic.title }} and practise the examples.</textarea></label>
+<label>Reviewed explanation<textarea name="explanation" required maxlength="3000" rows="14">{{ draft }}</textarea></label>
+<label class="checkline"><input name="reviewed" type="checkbox" value="yes" required> I have checked the whole guide for accuracy, age suitability and permission to share.</label>
+<button type="submit" class="button">Publish to classroom revision cards</button>
+</form></section>{% endif %}
+{% endblock %}
