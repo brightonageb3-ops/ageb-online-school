@@ -426,6 +426,8 @@ from quality_assurance import install_quality_assurance
 install_quality_assurance(app, db, User, Classroom, roles_required)
 from school_marketplace import install_school_marketplace
 install_school_marketplace(app, db, User, Classroom, roles_required)
+from financial_analytics import install_financial_analytics
+install_financial_analytics(app, db, User, roles_required)
 from staff_mfa import install_staff_mfa
 install_staff_mfa(app, db, User, roles_required)
 
