@@ -1,0 +1,46 @@
+# AGEB Pay — independent development candidate
+
+**Do not merge or deploy until separately approved.** This is a records-only prototype with an isolated automatic-confirmation simulator; it is not an authorized payment service. It contains no live Pesapal/Stanbic integration, bank account, automatic withdrawals, pooled collections or credentials. No real funds are accepted. No production school migration, data copying, or external API call was performed.
+
+## Product structure
+
+* Independent Flask service: `agebpay_portal.wsgi:app`. Its own URL, accounts, cookies, PostgreSQL database and secrets. Independent schools, companies and organizations can apply directly without a school-platform account.
+* AGEB ONLINE SCHOOL remains its own web service with the existing data, tuition, school partners and Google verification untouched. The draft adds an admin "AGEB Pay control centre" and an approved partner school connection page.
+* Own merchant and customer identifiers, whole-UGX invoices, up to six scheduled instalments, payment percentage and outstanding balance, merchant due/overdue dashboard, payer portal, alternate external payment reference submission and separate human review, unique receipt numbers, printable receipt records, statement match, correction/reversal without deleting the historical record, audit log and merchant-scoped CSV.
+* Invite-only payer and finance accounts; independent merchant onboarding remains pending until an administrator reviews the organization's documents and eligibility. No bank information is captured.
+* School-side bridge is disabled unless both configuration values are supplied. It uses HTTPS with no redirects, a signed request body/path/timestamp and replay protection. School admin and approved school coordinators must have enabled MFA and signed in with it before sending requests. Coordinators can see and link their own school only. School admins can request global aggregate status, review minimal merchant application metadata and approve/suspend records access; invitations expire in 20 minutes. AGEB Pay review controls never enable live payments. No learner/customer or bank information crosses this bridge; school names, opaque organization codes, status, and reviewing administrator IDs are the minimum data sent. The school and payment ledgers remain separate.
+
+## Run a local synthetic demo (no production credentials)
+
+From a checkout of the draft, using the project's Python environment:
+
+```sh
+pip install -r requirements.txt
+flask --app agebpay_portal.wsgi init-db
+flask --app agebpay_portal.wsgi create-admin
+flask --app agebpay_portal.wsgi run --port 5001
+```
+
+Open http://127.0.0.1:5001. For local use a generated random session key is used per process unless a separate development key is supplied. Local SQLite persists under the app instance folder; do not commit the instance folder. Use fictitious data only. Create admin via CLI; do not publish a password or give the account to other organizations. Use a different browser profile or sign out between roles. Register, review as admin, sign in as owner, add a customer, issue an invoice and invite a payer. A different authorized reviewer verifies externally reported claims. A test receipt in automated tests is labeled TEST and cannot be issued by the running local or production portal; it uses an in-memory test database only and no provider call.
+
+## Future separate deployment (not performed)
+
+After separate approval and a private recovery checkpoint, use a new service, not the school service, with `gunicorn agebpay_portal.wsgi:app`, a distinct database/project, unique long random secret, HTTPS and `/health`. Set `AGEBPAY_PRODUCTION=1`, `AGEBPAY_DATABASE_URL`, `AGEBPAY_SECRET_KEY`, and `AGEBPAY_BRIDGE_KEY`. Initialize the separate schema through its own database CLI with backups and test migrations. Do not point either app at the other's database. School configuration: `AGEB_PAY_PORTAL_URL` (exact verified HTTPS origin) and `AGEB_PAY_BRIDGE_KEY` (same separate long bridge secret). Set only after private validation. Keep separate school/payment backups, rotate exposed credentials, protect environment secrets and never commit private learner/financial records.
+
+## Before accepting money or marketing as an operational processor
+
+* Agree merchant onboarding and individual settlement with a licensed payment provider/bank; confirm applicable business registration, tax, school licensing, privacy/data protection and payment-service obligations with the relevant authorities and provider. A personal bank account must not be presumed suitable for multi-merchant collections. Do not bypass KYC or collect funds on behalf of others. Each organization must have its own verified recipient account and authorized processing arrangement.
+* This code is not a live payment API. A payment code is an internal identifier, not a bank-issued code. A future authorized integration must create actual payment orders, verify transactions server-to-server using provider credentials, match amount/currency/merchant/order/tracking reference, enforce idempotency, issue accurate receipts after verification, handle refunds/disputes and reconcile settlements. The synthetic test confirms only a fixture generated inside the test application.
+* Add independent portal MFA, verified email and password recovery, explicit consent/privacy and data retention, multi-child/merchant memberships, pagination and accessibility/usability tests (the current initial account model supports one organization and one payer record per email), rigorous security review, rate limits and lock/concurrency tests on the intended PostgreSQL service, restore testing, lawful accounting and support/complaints process. Existing portal limits reflect a pilot, not production scale. The current manual record workflow does not substitute for real bank confirmation. Separate school and merchant billing ledgers are not automatically synchronized to avoid duplicating existing records; a verified migration/reconciliation plan is needed before enabling such synchronization.
+* Promote the future product as a proposed alternative, not a claim of exclusive features or superior performance. Suggested positioning: one independent billing platform for schools AND businesses, transparent installment balances, traceable receipts and optional school-network integration. Do not advertise AGEB Pay as collecting/settling funds until fully authorized and tested.
+
+## Testing
+
+Run each module individually (same pattern as existing regression workflow):
+
+```sh
+python -m unittest discover -s tests -p 'test_agebpay_portal.py'
+python -m unittest discover -s tests -p 'test_agebpay_bridge.py'
+```
+
+Tests use synthetic in-memory SQLite, no live provider, no real school data, and no private credentials. CI on a draft PR also runs the existing school regression and disposable PostgreSQL school-upgrade tests. Standalone PostgreSQL transaction/concurrency and live provider tests remain separate pre-launch gates.

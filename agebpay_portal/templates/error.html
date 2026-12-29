@@ -1,0 +1,1 @@
+{% extends 'base.html' %}{% block content %}<section class="auth"><h1>{{ error.code }} · {{ error.name }}</h1><p>{{ error.description }}</p><a class="btn" href="{{ url_for('home') }}">Return home</a></section>{% endblock %}
