@@ -294,6 +294,8 @@ def install_curriculum_planning(app, db, User, Classroom, roles_required):
         if request.form.get("action") == "delete":
             if not tid or request.form.get("confirm") != "yes":
                 abort(400)
+            if "SupportPlan" in m:
+                m["SupportPlan"].query.filter_by(topic_id=t.id).update({"topic_id":None},synchronize_session=False)
             db.session.delete(t)
             audit(f"Removed draft curriculum topic {tid} from {pid}")
             return finish(p, "Draft topic removed.")
