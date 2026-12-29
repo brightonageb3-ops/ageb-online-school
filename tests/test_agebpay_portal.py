@@ -229,3 +229,51 @@ class PortalTest(unittest.TestCase):
         self.assertEqual(db.session.get(Customer,first.id).code,first.code)
         self.assertEqual(Bill.query.filter_by(customer_id=first.id).count(),2)
         self.assertNotIn(second.code.encode(),self.c.get('/payment-code').data)
+
+    def test_school_receipt_uses_actual_school_and_immutable_learner_identity(self):
+        school,learner,bill=self.setup_bill()
+        # This independent school's name must appear, never a generic AGEB school name.
+        school.name='Mountain View Synthetic School'
+        learner.name='Example Learner Alpha'
+        bill.description='Tuition and learning materials'
+        db.session.commit()
+        invoice=f'/bill/{bill.id}'
+        self.invite(learner)
+        self.post(invoice+'/claim',dict(amount='90000',channel='Bank transfer',reference='SCHOOL-SAMPLE-001',confirm='yes'),invoice)
+        first=Entry.query.filter_by(bill_id=bill.id).one()
+        receipt_url=invoice+f'/receipt/{first.id}'
+        self.assertEqual(self.c.get(receipt_url).status_code,404)
+        self.login('owner@example.test')
+        self.post(invoice+f'/entry/{first.id}/review',dict(action='verify',reason='Test external evidence checked',confirm='yes'),invoice)
+        receipt=self.c.get(receipt_url)
+        for label in (b'SCHOOL NAME',b'Mountain View Synthetic School',b'Example Learner Alpha',b'STUDENT-001',learner.code.encode(),
+                      bill.number.encode(),b'2027 Term 1',b'Tuition and learning materials',b'UGX 150,000',b'UGX 90,000',b'UGX 60,000',
+                      b'SCHOOL-SAMPLE-001',b'Bank transfer',b'EAT',b'not an independent bank confirmation'):
+            self.assertIn(label,receipt.data)
+        self.assertNotIn(learner.email.encode(),receipt.data)
+        self.assertIn(b'no-store',receipt.headers.get('Cache-Control','').encode())
+        self.assertEqual(first.receipt_details['remaining'],60000)
+        # A second installment does not retroactively change the earlier receipt.
+        self.login(learner.email)
+        self.post(invoice+'/claim',dict(amount='60000',channel='Mobile money',reference='SCHOOL-SAMPLE-002',confirm='yes'),invoice)
+        second=Entry.query.filter_by(reference='SCHOOL-SAMPLE-002').one()
+        self.login('owner@example.test')
+        self.post(invoice+f'/entry/{second.id}/review',dict(action='verify',reason='Second evidence checked',confirm='yes'),invoice)
+        self.assertEqual(second.receipt_details['previous_paid'],90000)
+        self.assertEqual(second.receipt_details['remaining'],0)
+        self.assertEqual(first.receipt_details['remaining'],60000)
+        # Preserve exactly the issuing identity on historical receipts, even after a correction to the registered name.
+        school.name='Synthetic School Renamed';learner.name='Corrected Learner Name';db.session.commit()
+        self.assertIn(b'Mountain View Synthetic School',self.c.get(receipt_url).data)
+        self.assertIn(b'Example Learner Alpha',self.c.get(receipt_url).data)
+        self.assertNotIn(b'Synthetic School Renamed',self.c.get(receipt_url).data)
+        # Another school sees neither names nor receipts.
+        other=self.register('Unrelated Synthetic School','school','other-school@example.test')
+        self.approve(other);self.login('other-school@example.test')
+        denied=self.c.get(receipt_url)
+        self.assertEqual(denied.status_code,404);self.assertNotIn(b'Mountain View Synthetic School',denied.data)
+        self.login('owner@example.test')
+        self.post(invoice+f'/entry/{first.id}/review',dict(action='reverse',reason='Synthetic correction',confirm='yes'),invoice)
+        reversed_record=self.c.get(receipt_url)
+        self.assertIn(b'REVERSED RECORD',reversed_record.data);self.assertIn(b'Synthetic correction',reversed_record.data)
+        self.assertEqual(first.receipt_details['remaining'],60000)

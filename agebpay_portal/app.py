@@ -27,6 +27,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from werkzeug.security import generate_password_hash, check_password_hash
+from .receipts import receipt_snapshot,eat_time
 
 db=SQLAlchemy()
 csrf=CSRFProtect()
@@ -148,6 +149,7 @@ class Entry(db.Model):
     reviewed=db.Column(db.DateTime)
     note=db.Column(db.String(250),nullable=False,default='')
     receipt=db.Column(db.String(35),unique=True)
+    receipt_details=db.Column(db.JSON)
     reversal_note=db.Column(db.String(250))
     reversed_at=db.Column(db.DateTime)
     tracking=db.Column(db.String(100),unique=True)
@@ -333,6 +335,7 @@ def create_app(config=None):
         org=organization()
         q=Bill.query.filter_by(id=bid,org_id=org.id).populate_existing()
         b=(q.with_for_update() if lock else q).first_or_404()
+        if (org.kind=='school' and b.customer is None) or (b.customer is not None and b.customer.org_id!=org.id):abort(404)
         if current_user.role=='payer' and b.customer_id not in {c.id for c in payer_people(org)}:abort(404)
         return org,b
 
@@ -599,7 +602,10 @@ def create_app(config=None):
         act=request.form.get('action');reason=field('reason',250)
         if p.channel=='Sandbox only':abort(400)
         if act=='verify':
-            if p.status!='pending' or p.created_by==current_user.id or b.voided or p.amount>b.amount-sum_paid(bid):abort(409,description='A different authorized reviewer must verify the claim.')
+            prior=sum_paid(bid)
+            if p.status!='pending' or p.created_by==current_user.id or b.voided or p.amount>b.amount-prior:abort(409,description='A different authorized reviewer must verify the claim.')
+            try:p.receipt_details=receipt_snapshot(org,b,p,prior)
+            except ValueError:abort(409,description='Receipt identity or invoice totals could not be verified.')
             p.status='verified';p.receipt=code('APR-');p.reviewed=now();p.reviewed_by=current_user.id;p.note=reason
         elif act=='reject' and p.status=='pending':
             p.status='rejected';p.reviewed=now();p.reviewed_by=current_user.id;p.note=reason
@@ -631,7 +637,10 @@ def create_app(config=None):
         org,b=find_bill(bid)
         p=Entry.query.filter_by(id=pid,bill_id=bid).first_or_404()
         if p.status not in ('verified','reversed') or not p.receipt:abort(404)
-        return render_template('receipt.html',org=org,b=b,p=p)
+        if not isinstance(p.receipt_details,dict) or p.receipt_details.get('version')!=1:
+            abort(409,description='Historical receipt requires reconciliation before printing. No replacement identity is inferred.')
+        if p.receipt_details.get('organization_code')!=org.code:abort(404)
+        return render_template('receipt.html',b=b,p=p,details=p.receipt_details,verified_at=eat_time(p.reviewed),reversed_at=eat_time(p.reversed_at))
 
     @app.get('/report.csv')
     @role('owner','finance')
@@ -743,7 +752,10 @@ def create_app(config=None):
         conf=provider_confirmation(result,p.number,p.tracking,p.amount)
         if not conf:abort(409)
         if p.status=='verified' and p.confirmation==conf:return redirect(url_for('bill_detail',bid=bid))
-        if p.status!='pending' or b.voided or p.amount>b.amount-sum_paid(bid):abort(409)
+        prior=sum_paid(bid)
+        if p.status!='pending' or b.voided or p.amount>b.amount-prior:abort(409)
+        try:p.receipt_details=receipt_snapshot(org,b,p,prior)
+        except ValueError:abort(409)
         p.status='verified';p.confirmation=conf;p.receipt=code('TEST-APR-');p.reviewed=now();p.note='TEST ONLY; no money moved.'
         audit(org,'Synthetic provider receipt generated');commit();return redirect(url_for('bill_detail',bid=bid))
 
