@@ -1,5 +1,5 @@
 <div class="receipt-heading">
-  <div class="receipt-brand">AGEB <span>Pay</span></div>
+  <div class="receipt-brand">{% if logo_url %}<img class="receipt-logo" src="{{ logo_url }}" alt="AGEB Pay">{% else %}AGEB <span>Pay</span>{% endif %}</div>
   {% if p.status=='reversed' %}<p class="receipt-alert">REVERSED RECORD — no longer credited to the invoice</p>
   {% elif p.channel=='Sandbox only' %}<p class="receipt-alert">TEST RECEIPT — NO MONEY MOVED</p>
   {% else %}<p class="receipt-label">External payment record receipt</p>{% endif %}

@@ -49,3 +49,5 @@ Tests use synthetic in-memory SQLite, no live provider, no real school data, and
 
 ### Optional pre-launch static preview
 The generated `agebpay_demo/public` directory is a separate fictitious-data-only demonstration of the receipt layout and proposed workflows. It contains no forms, database, user credentials, live integrations or real learner/customer data. It may be hosted on a free-tier static service **only with approval**; it is not the full independent web application or a functioning payment service. Rebuild the sample via `python agebpay_demo/build_preview.py`. Leave the full portal and school bridge undeployed until production-readiness checks and authorization are complete.
+
+The proposed original AGEB Pay navy-and-teal logo is in `agebpay_portal/static/agebpay-logo.png` and used in the independent portal and receipts. The five preview pages show an overview, both example dashboards, and both example receipts. They must remain clearly marked synthetic and must not be connected to real payment endpoints.

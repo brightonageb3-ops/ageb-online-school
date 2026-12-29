@@ -13,3 +13,5 @@
 .receipt-alert{padding:9px 10px;background:#fff2cc;color:#6a4100;border:1px solid #d8b45c;border-radius:6px;font-weight:750;margin:0 0 11px;font-size:.85rem;overflow-wrap:anywhere}
 .receipt-disclaimer{font-size:.76rem;color:var(--muted);margin-top:17px;border-top:1px solid var(--line);padding-top:10px;overflow-wrap:anywhere}
 @media print{@page{size:A4;margin:14mm}.receipt{padding:0;margin:0;max-width:none;font-size:10pt;box-shadow:none}.receipt-heading{margin-top:0}.receipt-organization{font-size:21pt}.receipt-section,.receipt-heading,.receipt-alert{break-inside:avoid}.receipt dl{font-size:9.5pt;gap:5px 14px}.receipt-disclaimer{font-size:8.5pt}html,body{background:white}.receipt-total,.receipt-alert{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+
+.brand-logo{width:clamp(145px,25vw,204px);height:auto;display:block}.receipt-logo{width:173px;max-width:100%;height:auto;display:block}.receipt-brand{margin-bottom:8px}

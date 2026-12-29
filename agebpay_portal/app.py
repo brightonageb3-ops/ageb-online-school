@@ -640,7 +640,7 @@ def create_app(config=None):
         if not isinstance(p.receipt_details,dict) or p.receipt_details.get('version')!=1:
             abort(409,description='Historical receipt requires reconciliation before printing. No replacement identity is inferred.')
         if p.receipt_details.get('organization_code')!=org.code:abort(404)
-        return render_template('receipt.html',b=b,p=p,details=p.receipt_details,verified_at=eat_time(p.reviewed),reversed_at=eat_time(p.reversed_at))
+        return render_template('receipt.html',b=b,p=p,details=p.receipt_details,verified_at=eat_time(p.reviewed),reversed_at=eat_time(p.reversed_at),logo_url=url_for('static',filename='agebpay-logo.png'))
 
     @app.get('/report.csv')
     @role('owner','finance')
