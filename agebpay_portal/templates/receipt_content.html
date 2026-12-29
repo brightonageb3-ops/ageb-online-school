@@ -1,0 +1,38 @@
+<div class="receipt-heading">
+  <div class="receipt-brand">AGEB <span>Pay</span></div>
+  {% if p.status=='reversed' %}<p class="receipt-alert">REVERSED RECORD — no longer credited to the invoice</p>
+  {% elif p.channel=='Sandbox only' %}<p class="receipt-alert">TEST RECEIPT — NO MONEY MOVED</p>
+  {% else %}<p class="receipt-label">External payment record receipt</p>{% endif %}
+  <p class="receipt-label">{{ 'SCHOOL NAME' if details.organization_kind=='school' else 'BUSINESS / ORGANIZATION' }}</p>
+  <h1 class="receipt-organization">{{ details.organization_name }}</h1>
+  <h2>{{ 'Tuition payment receipt' if details.organization_kind=='school' else 'Payment receipt' }}</h2>
+  <p class="receipt-number">Receipt no. {{ p.receipt }}</p>
+  <p class="small muted">Record verified: {{ verified_at }}</p>
+</div>
+<section class="receipt-section">
+  <h3>{{ 'Learner and tuition details' if details.organization_kind=='school' else 'Purchase or invoice details' }}</h3>
+  <dl>
+    {% if details.person_name %}<dt>{{ 'Learner name' if details.organization_kind=='school' else 'Customer name' }}</dt><dd>{{ details.person_name }}</dd>
+    {% if details.learner_ref %}<dt>Admission / learner reference</dt><dd>{{ details.learner_ref }}</dd>{% endif %}
+    <dt>{{ 'Learner payment code' if details.organization_kind=='school' else 'Customer reference' }}</dt><dd>{{ details.person_code }}</dd>
+    {% else %}<dt>Transaction type</dt><dd>Counter sale</dd>{% endif %}
+    {% if details.merchant_code %}<dt>Merchant code</dt><dd>{{ details.merchant_code }}</dd>{% endif %}
+    <dt>Invoice reference</dt><dd>{{ details.invoice_number }}</dd>
+    <dt>{{ 'Term / billing period' if details.organization_kind=='school' else 'Billing period' }}</dt><dd>{{ details.billing_period }}</dd>
+    <dt>Payment for</dt><dd>{{ details.description }}</dd>
+  </dl>
+</section>
+<section class="receipt-section">
+  <h3>Payment summary at issuance</h3>
+  <dl class="receipt-totals">
+    <dt>Invoice total</dt><dd>UGX {{ '{:,}'.format(details.invoice_amount) }}</dd>
+    <dt>Previously verified</dt><dd>UGX {{ '{:,}'.format(details.previous_paid) }}</dd>
+    <dt class="receipt-total">Amount on this receipt</dt><dd class="receipt-total">UGX {{ '{:,}'.format(details.amount) }}</dd>
+    <dt>Total verified at issuance</dt><dd>UGX {{ '{:,}'.format(details.total_paid) }}</dd>
+    <dt>Balance at issuance</dt><dd>UGX {{ '{:,}'.format(details.remaining) }}</dd>
+    <dt>Payment method</dt><dd>{{ p.channel }}</dd>
+    <dt>Transaction reference</dt><dd>{{ p.reference }}</dd>
+  </dl>
+</section>
+{% if p.status=='reversed' %}<div class="receipt-alert"><strong>Reversed: {{ reversed_at }}</strong><p>{{ p.reversal_note or 'Record reversed.' }}</p></div>{% endif %}
+<p class="receipt-disclaimer">This document records {{ details.organization_name }}'s review of an external payment or a labeled test. AGEB Pay has not transferred or received funds. The balance shown is historical, not a statement of the current balance. This is not an independent bank confirmation.</p>

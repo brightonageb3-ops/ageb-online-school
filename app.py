@@ -436,6 +436,8 @@ from multi_school_upgrade import install_multi_school
 install_multi_school(app, db, User, roles_required)
 from institutional_tools import install_institutional_tools
 install_institutional_tools(app, db, User, roles_required)
+from ageb_pay_bridge import install_ageb_pay_bridge
+install_ageb_pay_bridge(app, db, User, roles_required)
 
 @app.get("/admin/recovery-guide")
 @roles_required("admin")

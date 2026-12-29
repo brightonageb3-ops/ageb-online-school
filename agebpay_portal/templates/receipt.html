@@ -1,0 +1,7 @@
+{% extends 'base.html' %}{% block title %}Receipt {{ p.receipt }} | AGEB Pay{% endblock %}{% block content %}
+<article class="receipt">
+  <a href="{{ url_for('bill_detail',bid=b.id) }}" class="no-print">← Invoice</a>
+  {% include 'receipt_content.html' %}
+  <p class="no-print small">Use your browser's Print menu to print or save as PDF.</p>
+</article>
+{% endblock %}
