@@ -91,7 +91,7 @@ def install_institutional_tools(app, db, User, roles_required):
             emails = [email for email,_,_ in entries]
             # Reject a whole batch, avoiding partially-issued or overwritten invitations.
             outstanding = Invite.query.filter(Invite.school_id==sid,Invite.used_at.is_(None),Invite.revoked.is_(False),Invite.expires>utc_now())
-            if (outstanding.count()+len(entries)>50 or Member.query.filter_by(school_id=sid).count()+len(entries)>300
+            if (outstanding.count()+len(entries)>50 or Member.query.filter_by(school_id=sid).count()+len(entries)>app.extensions.get("ageb_commercial_account_limit", lambda sid: 300)(sid)
                     or User.query.filter(User.email.in_(emails)).first() or outstanding.filter(Invite.email.in_(emails)).first()):
                 abort(409, description='A row already has an account or outstanding invitation, or school capacity would be exceeded. Review the batch.')
             results=[]
