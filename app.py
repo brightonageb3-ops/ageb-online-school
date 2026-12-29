@@ -434,6 +434,8 @@ from staff_mfa import install_staff_mfa
 install_staff_mfa(app, db, User, roles_required)
 from multi_school_upgrade import install_multi_school
 install_multi_school(app, db, User, roles_required)
+from institutional_tools import install_institutional_tools
+install_institutional_tools(app, db, User, roles_required)
 
 @app.get("/admin/recovery-guide")
 @roles_required("admin")

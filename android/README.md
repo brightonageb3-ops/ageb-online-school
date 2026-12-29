@@ -1,0 +1,6 @@
+# AGEB ONLINE SCHOOL Android companion
+
+This is a native Java Android launcher with the school's existing official emblem. It provides shortcuts to the verified HTTPS school portal, classroom, timetable, tuition, library, partnership pages, registration and WhatsApp, using the device's default browser (not an embedded WebView). This preserves the school's existing role-specific authentication, live video/camera screens, CSRF checks and browser session. It never collects or stores login credentials or personal school records, and has no advertising, tracking SDK, network permissions, or secret configuration. It is not a fully offline native replica of the school system.
+
+## Development testing
+Install Android SDK 35, JDK 17 and Gradle 8.9. From `android/`, run `gradle --no-daemon :app:assembleDebug :app:lintDebug`. The public-repository pull request build produces only a debug APK for testing; the GitHub Actions artifact will exist only after successful CI. Verify the APK signature. Test all navigation, on an approved Android device with test accounts, including login, exact class timetable, camera/audio and Meet opening, while production remains unchanged. A new signed, approved release is needed for public distribution; do not publish a debug build to learners.
