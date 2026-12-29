@@ -18,7 +18,7 @@ from app import app, db, User
 app.config.update(TESTING=True)
 m = app.extensions["ageb_models"]
 with app.app_context():
-    models = [m[k] for k in ("SchoolPolicy", "SchoolReport", "SchoolInvoice", "SchoolReceipt")]
+    models = [m[k] for k in ("SchoolPolicy", "SchoolReport", "SchoolInvoice", "SchoolReceipt", "InstitutionExam", "InstitutionExamAttempt")]
     # Simulate the existing schema, before the new tables are added.
     for model in reversed(models):
         model.__table__.drop(db.engine)

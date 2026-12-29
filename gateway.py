@@ -5,6 +5,7 @@ from decimal import Decimal, InvalidOperation
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 import click
+from sqlalchemy.exc import IntegrityError
 from flask import abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 from parent_scope import selected_child
@@ -43,8 +44,8 @@ def token():
 def safe_checkout(url,current_mode):
     try:
         p=urlsplit(url)
-        return p.scheme=="https" and p.hostname==HOSTS[current_mode] and not p.username
-    except (ValueError,TypeError): return False
+        return p.scheme=="https" and p.hostname==HOSTS[current_mode] and p.port in (None,443) and p.username is None and p.password is None
+    except (ValueError,TypeError,KeyError): return False
 def create_order(ref,amount,email):
     base=public_url()
     return call_api("Transactions/SubmitOrderRequest",{"id":ref,"currency":"UGX","amount":amount,"description":"AGEB ONLINE SCHOOL tuition","callback_url":base+"/payments/pesapal/callback","cancellation_url":base+"/tuition/payments","notification_id":os.environ["PESAPAL_IPN_ID"],"billing_address":{"email_address":email,"country_code":"UG"}},token())
@@ -108,7 +109,12 @@ def install_gateway(app,db,User,roles_required,csrf):
         if not known:return False
         try: result=provider_status(tracking)
         except GatewayError:return False
-        p=OnlinePayment.query.filter_by(id=known.id).populate_existing().with_for_update().first()
+        # Serialize against checkout/manual ledger paths on the same fee first.
+        # Recheck the persisted order under lock after the network call.
+        fee=Fee.query.filter_by(id=known.fee_id).populate_existing().with_for_update().first()
+        if not fee: db.session.rollback();return False
+        p=OnlinePayment.query.filter_by(id=known.id,reference=ref,tracking_id=tracking,mode=mode()).populate_existing().with_for_update().first()
+        if not p:db.session.rollback();return False
         try:
             amount=Decimal(str(result.get("amount"))); code=int(result.get("status_code"))
         except (InvalidOperation,ValueError,TypeError): return False
@@ -136,7 +142,11 @@ def install_gateway(app,db,User,roles_required,csrf):
             if p.status not in ("Verified","Reversed"):p.status="Failed"
         elif code==0 and desc=="INVALID":pass
         else:return False
-        db.session.commit()
+        try: db.session.commit()
+        except IntegrityError:
+            # A confirmation may have been used by another concurrent order.
+            # Roll back both the payment status and the ledger write.
+            db.session.rollback();return False
         return True
     @app.route("/payments/pesapal/ipn",methods=["POST","GET"])
     @csrf.exempt
@@ -165,7 +175,8 @@ def install_gateway(app,db,User,roles_required,csrf):
     @app.get("/admin/online-payments")
     @roles_required("admin")
     def online_review():
-        return render_template("online_review.html",payments=OnlinePayment.query.order_by(OnlinePayment.id.desc()).all())
+        return render_template("online_review.html",payments=OnlinePayment.query.order_by(OnlinePayment.id.desc()).limit(300).all(),
+            gateway_checks=[("Merchant mode selected",mode() in BASES),("Merchant credentials configured",all(os.environ.get(k) for k in ("PESAPAL_CONSUMER_KEY","PESAPAL_CONSUMER_SECRET"))),("Notification registration configured",bool(os.environ.get("PESAPAL_IPN_ID"))),("Sandbox isolation or live mode",mode()=="live" or (mode()=="sandbox" and os.environ.get("AGEB_SANDBOX_DATABASE")=="1"))])
     @app.get("/tuition/online-receipt/<int:pid>")
     @roles_required("admin","learner","parent")
     def online_receipt(pid):

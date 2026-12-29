@@ -20,9 +20,11 @@
   async function update() {
     if (document.hidden || busy) return;
     busy = true;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
     try {
       const response = await fetch(panel.dataset.liveStatus, {
-        credentials: "same-origin", cache: "no-store", headers: {"Accept": "application/json"}
+        credentials: "same-origin", cache: "no-store", signal: controller.signal, headers: {"Accept": "application/json"}
       });
       if (!response.ok || response.redirected) throw new Error("Unavailable");
       const data = await response.json();
@@ -41,10 +43,12 @@
       join.setAttribute("aria-disabled", "true");
       refresh.firstChild.textContent = "Could not check the live class. ";
     } finally {
+      clearTimeout(timeout);
       busy = false;
     }
   }
   document.addEventListener("visibilitychange", update);
+  window.addEventListener("online", update);
   update();
   setInterval(update, 30000);
 })();

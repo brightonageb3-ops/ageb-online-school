@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.pyc
+instance/
+ageb_school.db
+.env
+*.pgdump
+*.pgdump.fernet
+*.dump
+*.apk
+*.aab
+*.jks
+*.keystore
+android/.gradle/
+android/local.properties
+android/app/build/
+android/build/
