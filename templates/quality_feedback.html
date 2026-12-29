@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block title %}Lesson feedback | AGEB{% endblock %}{% block content %}
+<p><a href="{{ url_for('partner_quality') }}">← Learning feedback</a></p>
+<div class="page-heading"><div><h1>Lesson feedback</h1><p>{{ r.room.name if r.room else r.school.name }} · {{ r.grade or 'Programme' }} · {{ r.starts }} – {{ r.ends }}</p></div></div>
+<section class="tile">{% if prior %}<h2>Feedback submitted</h2><p>Thank you for helping your school improve. Only one questionnaire is accepted per learner for this review.</p>{% else %}<p>Think about your lessons during the review period. Participation is optional. We save your responses to avoid duplicate submissions; school staff see only grouped results when at least five responses are available. Authorized database administrators may access stored data.</p>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{% for key,label in questions %}<label>{{ label }}<select name="{{ key }}" required><option value="">Choose an answer</option>{% for n,answer in answers.items() %}<option value="{{ n }}">{{ answer }}</option>{% endfor %}</select></label>{% endfor %}
+<label class="checkline"><input type="checkbox" name="confirm" value="yes" required> I choose to send this feedback.</label><button class="button">Submit confidential feedback</button></form>{% endif %}</section>
+{% endblock %}

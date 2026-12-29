@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block title %}Learning feedback | AGEB{% endblock %}{% block content %}
+<div class="page-heading"><div><h1>Learning feedback</h1><p>Help your school understand how lessons can improve.</p></div></div>
+<section class="tile"><h2>Open questionnaires</h2><p>Participation is optional. Your teachers see only grouped results of at least five responses; not your individual answers. Responses are stored confidentially for one response per learner. Authorized database administrators could access stored responses.</p>
+{% for r in rows %}<article class="tile"><h3>{{ r.room.name if r.room else r.school.name }} · {{ r.grade or 'Programme' }}</h3><p>Learning period {{ r.starts }} – {{ r.ends }} · closes {{ r.feedback_until }} EAT</p>{% if r.id in votes %}<p>Submitted — thank you.</p>{% else %}<a class="button" href="{{ url_for('partner_quality_feedback',rid=r.id) }}">Give feedback</a>{% endif %}</article>{% else %}<p>No open questionnaires for your current classes.</p>{% endfor %}
+<p class="muted">Your choices do not affect marks, tuition, admission or access. For urgent concerns, contact a trusted adult or the school directly; this survey is not monitored for urgent requests.</p></section>
+{% endblock %}
