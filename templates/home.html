@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% block title %}AGEB ONLINE SCHOOL | Education Without Limits{% endblock %}
+{% block title %}AGEB ONLINE SCHOOL Uganda | Education Without Limits{% endblock %}
 {% block content %}
 {% if holiday %}{% include "holiday_greeting.html" %}{% endif %}
 <section class="public-hero">
   <div class="hero-copy">
     <a class="admissions-link" href="#contact">2027 admissions are open <span aria-hidden="true">↗</span></a>
-    <h1>Education<br>Without <em>Limits.</em></h1>
-    <p>Study from anywhere with AGEB ONLINE SCHOOL. Live teachers, a personal lesson timetable, notes and assessments — from Primary to A’Level and beyond.</p>
+    <h1>AGEB Online <em>School</em></h1>
+    <p><strong>Education Without Limits.</strong> Study from anywhere in Uganda and beyond with AGEB ONLINE SCHOOL. Live teachers, personal timetables, notes and assessments for Primary, O’Level and A’Level.</p>
     <div class="actions">{% if current_user.is_authenticated %}<a class="button admission-button" href="{{ url_for('dashboard') }}">Open my dashboard →</a>{% else %}<a class="button admission-button" href="{{ url_for('register') }}">Register as a learner →</a><a class="button secondary" href="{{ url_for('login') }}">Sign in</a>{% endif %}</div>
     <p><a class="button secondary" href="{{ url_for('trial_lesson') }}">Try a free sample lesson</a></p>
     <a class="hero-contact" href="https://wa.me/256769793990">Speak to our admissions team on WhatsApp →</a>
