@@ -432,6 +432,8 @@ from recruitment import install_recruitment
 install_recruitment(app, db, User, roles_required)
 from staff_mfa import install_staff_mfa
 install_staff_mfa(app, db, User, roles_required)
+from multi_school_upgrade import install_multi_school
+install_multi_school(app, db, User, roles_required)
 
 @app.get("/admin/recovery-guide")
 @roles_required("admin")
@@ -452,7 +454,10 @@ def protect_response(response):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     response.headers["Content-Security-Policy"] = "default-src 'self'; style-src 'self'; img-src 'self' data:; script-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'"
-    if request.endpoint == "partner_apply":
+    # Analytics only on public, signed-out pages. No inline-script exception.
+    if response.status_code == 200 and request.endpoint in ("home", "courses") and not current_user.is_authenticated:
+        response.headers["Content-Security-Policy"] = response.headers["Content-Security-Policy"].replace("script-src 'self'", "script-src 'self' https://www.googletagmanager.com").replace("img-src 'self' data:", "img-src 'self' data: https://*.google-analytics.com https://*.googletagmanager.com") + "; connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com"
+    if request.endpoint == "partner_apply" or (response.status_code == 200 and request.endpoint in ("home", "courses", "trial_lesson") and current_user.is_authenticated):
         response.headers["Cache-Control"] = "no-store"
     if request.endpoint not in ("home","courses","trial_lesson","static","robots","sitemap","health","partner_apply"):
         response.headers["Cache-Control"] = "no-store"
@@ -539,3 +544,4 @@ with app.app_context():
 
 if __name__ == "__main__":
     app.run(debug=os.environ.get("FLASK_DEBUG", "0") == "1")
+

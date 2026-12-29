@@ -1,0 +1,8 @@
+.school-print-document { border-top: 4px solid #123b70; padding: 2rem; }
+.school-print-document table { width: 100%; }
+.school-print-document th, .school-print-document td { text-align: left; padding: .65rem; border-bottom: 1px solid #c6d4e2; }
+@media print {
+  .topbar,.portal-sidebar,.site-footer,.skip-link,.alert,main > :not(.school-print-document),.school-print-document .muted { display:none!important; }
+  body,.portal-shell,main { display:block!important; width:100%!important; margin:0!important; padding:0!important; background:#fff!important; color:#111!important; }
+  .school-print-document { border:1px solid #123b70!important; box-shadow:none!important; break-inside:avoid; margin:0!important; color:#111!important; }
+}
