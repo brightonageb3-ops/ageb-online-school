@@ -49,6 +49,12 @@ class Org(db.Model):
     status=db.Column(db.String(15),nullable=False,default='pending')
     records_authorized=db.Column(db.Boolean,nullable=False,default=False)
     created=db.Column(db.DateTime,nullable=False,default=now)
+    @property
+    def merchant_code(self):
+        # Public merchant reference, separate from organization ID used by the school bridge.
+        # Derived from the existing globally unique, non-sequential organization code.
+        return 'APM-'+self.code[4:] if self.kind=='business' else None
+
     __table_args__=(db.CheckConstraint("kind IN ('school','business')"),
                     db.CheckConstraint("status IN ('pending','approved','suspended')"),)
 
@@ -61,7 +67,8 @@ class Customer(db.Model):
     name=db.Column(db.String(120),nullable=False)
     email=db.Column(db.String(255),nullable=False)
     active=db.Column(db.Boolean,nullable=False,default=True)
-    __table_args__=(db.UniqueConstraint('org_id','email'),)
+    learner_ref=db.Column(db.String(64))
+    __table_args__=(db.UniqueConstraint('org_id','learner_ref'),)
 
 
 class Account(UserMixin,db.Model):
@@ -81,6 +88,12 @@ class Account(UserMixin,db.Model):
     def check_password(self,value):return check_password_hash(self.password_hash,value)
 
 
+class PayerLink(db.Model):
+    __tablename__='pay_payer_link'
+    account_id=db.Column(db.Integer,db.ForeignKey('pay_account.id'),primary_key=True)
+    customer_id=db.Column(db.Integer,db.ForeignKey('pay_customer.id'),primary_key=True)
+
+
 class Invite(db.Model):
     __tablename__='pay_invite'
     id=db.Column(db.Integer,primary_key=True)
@@ -97,7 +110,8 @@ class Bill(db.Model):
     __tablename__='pay_bill'
     id=db.Column(db.Integer,primary_key=True)
     org_id=db.Column(db.Integer,db.ForeignKey('pay_org.id'),nullable=False,index=True)
-    customer_id=db.Column(db.Integer,db.ForeignKey('pay_customer.id'),nullable=False,index=True)
+    customer_id=db.Column(db.Integer,db.ForeignKey('pay_customer.id'),nullable=True,index=True)
+    sale_key=db.Column(db.String(64),unique=True)
     number=db.Column(db.String(35),nullable=False,unique=True)
     period=db.Column(db.String(64),nullable=False)
     description=db.Column(db.String(180),nullable=False)
@@ -298,13 +312,18 @@ def create_app(config=None):
         db.session.commit()
         if count>cap:abort(429,description='Please wait before retrying.')
 
+    def payer_people(org):
+        # A matching email or knowledge of a learner code is NOT permission.
+        # Each customer must have been explicitly linked via an accepted invitation.
+        allowed=db.session.query(PayerLink.customer_id).filter_by(account_id=current_user.id)
+        return Customer.query.filter(Customer.org_id==org.id,Customer.active.is_(True),
+             db.or_(Customer.id.in_(allowed),Customer.id==current_user.customer_id)).order_by(Customer.name).all()
+
     def organization(require_active=True):
         org=db.session.get(Org,current_user.org_id,populate_existing=True)
         if not org:abort(403)
         if require_active and (org.status!='approved' or not org.records_authorized):abort(403,description='Organization approval is pending or suspended.')
-        if current_user.role=='payer':
-            c=db.session.get(Customer,current_user.customer_id,populate_existing=True)
-            if not c or c.org_id!=org.id or not c.active:abort(403)
+        if current_user.role=='payer' and not payer_people(org):abort(403)
         return org
 
     def audit(org,desc):
@@ -314,7 +333,7 @@ def create_app(config=None):
         org=organization()
         q=Bill.query.filter_by(id=bid,org_id=org.id).populate_existing()
         b=(q.with_for_update() if lock else q).first_or_404()
-        if current_user.role=='payer' and b.customer_id!=current_user.customer_id:abort(404)
+        if current_user.role=='payer' and b.customer_id not in {c.id for c in payer_people(org)}:abort(404)
         return org,b
 
     def sum_paid(bid):
@@ -334,6 +353,31 @@ def create_app(config=None):
 
     @app.get('/')
     def home():return render_template('home.html')
+
+    @app.route('/payment-code',methods=['GET','POST'])
+    def payment_code():
+        merchant=None;amount=None
+        if request.method=='POST':
+            rate('merchant-code',30)
+            value=field('merchant_code',35).upper()
+            if not re.fullmatch(r'APM-[A-F0-9]{20}',value):
+                abort(404,description='Merchant not available. Learner codes require a private school payer sign-in.')
+            merchant=Org.query.filter_by(code='APO-'+value[4:],kind='business',status='approved',records_authorized=True).first_or_404()
+            if request.form.get('amount','').strip():amount=integer('amount')
+        # Read-only public lookup; no purchase, claim, bank details, or payment instruction is created.
+        return render_template('payment_code.html',merchant=merchant,amount=amount)
+
+    @app.post('/learner-code')
+    @role('payer')
+    def learner_code():
+        org=organization()
+        if org.kind!='school':abort(404)
+        rate('learner-code',30)
+        value=field('learner_code',35).upper()
+        person=next((c for c in payer_people(org) if c.code==value),None)
+        if not person:abort(404,description='Learner code is not available to this account.')
+        bills=Bill.query.filter_by(org_id=org.id,customer_id=person.id).order_by(Bill.id.desc()).limit(300).all()
+        return render_template('dashboard.html',org=org,people=[person],bills=bills,metrics=dict(paid={b.id:sum_paid(b.id) for b in bills}),managing=False)
 
     @app.get('/health')
     def health():
@@ -385,7 +429,6 @@ def create_app(config=None):
     @app.route('/join',methods=['GET','POST'])
     def join():
         if request.method=='POST':
-            if current_user.is_authenticated:abort(403)
             rate('join',12)
             token=field('token',50);mail=email()
             if not re.fullmatch(r'[A-Za-z0-9_-]{43}',token):abort(404)
@@ -395,8 +438,21 @@ def create_app(config=None):
             if inv.role=='payer':
                 c=db.session.get(Customer,inv.customer_id)
                 if not c or not c.active or c.org_id!=org.id:abort(403)
+            if current_user.is_authenticated:
+                if (current_user.role!='payer' or inv.role!='payer' or current_user.org_id!=org.id
+                    or current_user.email!=mail):abort(403)
+                u=db.session.get(Account,current_user.id)
+                if u.customer_id!=inv.customer_id and not db.session.get(PayerLink,(u.id,inv.customer_id)):
+                    db.session.add(PayerLink(account_id=u.id,customer_id=inv.customer_id))
+                inv.used=True;audit(org,'Additional payer billing record linked');commit()
+                return redirect(url_for('dashboard'))
+            if Account.query.filter_by(email=mail).first():
+                abort(409,description='Sign in with the existing authorized payer account and redeem this private invitation.')
             u=Account(name=field('name',120),email=mail,role=inv.role,org_id=org.id,customer_id=inv.customer_id)
-            u.set_password(new_password());db.session.add(u);inv.used=True;audit(org,'Invited account joined');commit()
+            u.set_password(new_password());db.session.add(u);flush()
+            if inv.role=='payer':
+                db.session.add(PayerLink(account_id=u.id,customer_id=inv.customer_id))
+            inv.used=True;audit(org,'Invited account joined');commit()
             return redirect(url_for('login'))
         return render_template('join.html')
 
@@ -412,10 +468,10 @@ def create_app(config=None):
             people=Customer.query.filter_by(org_id=org.id,active=True).order_by(Customer.id.desc()).limit(500).all()
             bills=Bill.query.filter_by(org_id=org.id).order_by(Bill.id.desc()).limit(300).all()
         else:
-            person=db.session.get(Customer,current_user.customer_id)
-            people=[person];bills=Bill.query.filter_by(org_id=org.id,customer_id=person.id).order_by(Bill.id.desc()).limit(300).all()
+            people=payer_people(org)
+            bills=Bill.query.filter(Bill.org_id==org.id,Bill.customer_id.in_([person.id for person in people])).order_by(Bill.id.desc()).limit(300).all()
             metrics=dict(paid={b.id:sum_paid(b.id) for b in bills})
-        return render_template('dashboard.html',org=org,people=people,bills=bills,metrics=metrics,managing=managing)
+        return render_template('dashboard.html',org=org,people=people,bills=bills,metrics=metrics,managing=managing,sale_key=secrets.token_hex(16))
 
     @app.get('/platform')
     @role('admin')
@@ -440,8 +496,14 @@ def create_app(config=None):
     @role('owner','finance')
     def customer_create():
         org=organization();confirmed()
-        c=Customer(org_id=org.id,code=code('APC-'),name=field('name',120),email=email())
-        db.session.add(c);audit(org,'Customer payment code issued');commit();return redirect(url_for('dashboard'))
+        student_ref=None
+        if org.kind=='school':
+            student_ref=field('learner_ref',64).upper()
+            if not re.fullmatch(r'[A-Z0-9][A-Z0-9._/-]{0,63}',student_ref):abort(400,description='Enter the school admission or learner reference.')
+        c=Customer(org_id=org.id,code=code('APL-' if org.kind=='school' else 'APC-'),name=field('name',120),
+                   email=email(),learner_ref=student_ref)
+        db.session.add(c);audit(org,'Learner payment code issued' if org.kind=='school' else 'Optional customer account created')
+        commit();return redirect(url_for('dashboard'))
 
     @app.post('/invite')
     @role('owner')
@@ -453,13 +515,39 @@ def create_app(config=None):
             mail=c.email;cid=c.id
         elif selected=='finance':mail=email()
         else:abort(400)
-        if Account.query.filter_by(email=mail).first():abort(409,description='This email already has an account.')
-        # Revoke old unused invitations for this email within the organization.
-        Invite.query.filter_by(org_id=org.id,email=mail,used=False).update({'used':True},synchronize_session=False)
+        existing=Account.query.filter_by(email=mail).first()
+        if existing and (selected!='payer' or existing.role!='payer' or not existing.active or existing.org_id!=org.id):
+            abort(409,description='This email already has a different account.')
+        if existing and (existing.customer_id==cid or db.session.get(PayerLink,(existing.id,cid))):
+            abort(409,description='Payer is already authorized for this billing record.')
+        # Revoke only an invitation for the same role/record; siblings can be invited separately.
+        Invite.query.filter_by(org_id=org.id,email=mail,role=selected,customer_id=cid,used=False).update({'used':True},synchronize_session=False)
         token=secrets.token_urlsafe(32)
         db.session.add(Invite(org_id=org.id,customer_id=cid,email=mail,role=selected,token_hash=digest(token),expires=now()+timedelta(hours=24)))
         audit(org,'Private one-time invitation issued');commit()
         return render_template('invitation.html',token=token,mail=mail)
+
+    @app.post('/merchant-sale')
+    @role('owner','finance')
+    def merchant_sale():
+        org=organization();confirmed()
+        if org.kind!='business':abort(403)
+        key=field('sale_key',64)
+        if not re.fullmatch(r'[a-f0-9]{32}',key):abort(400)
+        # Unique per one-shot form; a retry never creates another sale.
+        sale_key=digest(str(org.id)+':'+key)
+        amount=integer('amount');description=field('description',180)
+        prior=Bill.query.filter_by(org_id=org.id,sale_key=sale_key).first()
+        if prior:
+            if prior.amount!=amount or prior.description!=description:abort(409)
+            return redirect(url_for('bill_detail',bid=prior.id))
+        today=datetime.now(timezone(timedelta(hours=3))).date()
+        b=Bill(org_id=org.id,customer_id=None,sale_key=sale_key,number=code('APS-'),
+               period=today.isoformat(),description=description,amount=amount,due=today)
+        db.session.add(b);flush()
+        db.session.add(Installment(bill_id=b.id,due=today,amount=amount))
+        audit(org,'Merchant sale opened without a customer account');commit()
+        return redirect(url_for('bill_detail',bid=b.id))
 
     @app.post('/bill')
     @role('owner','finance')
@@ -549,13 +637,13 @@ def create_app(config=None):
     @role('owner','finance')
     def report():
         org=organization();stream=io.StringIO();w=csv.writer(stream)
-        w.writerow(['Invoice','Customer code','Period','Description','UGX billed','UGX verified','UGX outstanding','Status'])
+        w.writerow(['Invoice or sale','Merchant code','Learner or optional customer code','Period','Description','UGX billed','UGX verified','UGX outstanding','Status'])
         def safe(v):
             v=str(v)
             return "'"+v if v.lstrip().startswith(('=','+','-','@')) else v
         for b in Bill.query.filter_by(org_id=org.id).order_by(Bill.id).limit(10000).all():
             p=sum_paid(b.id)
-            w.writerow([b.number,b.customer.code,safe(b.period),safe(b.description),b.amount,p,b.amount-p,'Voided' if b.voided else 'Open'])
+            w.writerow([b.number,org.merchant_code or '',b.customer.code if b.customer else '',safe(b.period),safe(b.description),b.amount,p,b.amount-p,'Voided' if b.voided else 'Open'])
         return Response(stream.getvalue(),mimetype='text/csv',headers={'Content-Disposition':'attachment; filename=agebpay-reconciliation.csv'})
 
     @app.get('/audit')
