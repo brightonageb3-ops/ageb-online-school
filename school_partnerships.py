@@ -257,7 +257,7 @@ def install_school_partnerships(app, db, User, roles_required):
         if request.form.get("confirm") != "yes":
             abort(400, description="Confirm authorization and, for learners, appropriate guardian permission.")
         email = email_field("email")
-        if (PartnerMember.query.filter_by(school_id=sid).count() >= 300 or
+        if (PartnerMember.query.filter_by(school_id=sid).count() >= app.extensions.get("ageb_commercial_account_limit", lambda sid: 300)(sid) or
                 PartnerInvite.query.filter(PartnerInvite.school_id == sid, PartnerInvite.used_at.is_(None),
                                            PartnerInvite.revoked.is_(False), PartnerInvite.expires > now()).count() >= 50):
             abort(400, description="The pilot capacity is reached. Contact AGEB administration.")
@@ -317,7 +317,7 @@ def install_school_partnerships(app, db, User, roles_required):
                 and invite.role != "coordinator")))
             if (not issuer_allowed or school.status != "approved" or invite.used_at or invite.revoked or invite.expires <= now()
                     or invite.email != email or User.query.filter_by(email=email).first()
-                    or PartnerMember.query.filter_by(school_id=school.id).count() >= 300):
+                    or PartnerMember.query.filter_by(school_id=school.id).count() >= app.extensions.get("ageb_commercial_account_limit", lambda sid: 300)(school.id)):
                 invalid()
             # A single partner role deliberately does not inherit legacy teacher/learner privileges.
             user = User(full_name=name, email=email, role=PARTNER, approved=True, active=True)

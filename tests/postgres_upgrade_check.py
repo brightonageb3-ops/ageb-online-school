@@ -18,7 +18,7 @@ from app import app, db, User
 app.config.update(TESTING=True)
 m = app.extensions["ageb_models"]
 with app.app_context():
-    models = [m[k] for k in ("SchoolPolicy", "SchoolReport", "SchoolInvoice", "SchoolReceipt", "InstitutionExam", "InstitutionExamAttempt")]
+    models = [m[k] for k in ("SchoolPolicy", "SchoolReport", "SchoolInvoice", "SchoolReceipt", "InstitutionExam", "InstitutionExamAttempt", "CommercialPrice", "CommercialOrder", "CommercialPlan", "CommercialReferral")]
     # Simulate the existing schema, before the new tables are added.
     for model in reversed(models):
         model.__table__.drop(db.engine)
@@ -69,4 +69,14 @@ with app.app_context():
     receipts = m["SchoolReceipt"].query.all()
     assert len(receipts) == 1 and receipts[0].amount == 80
     assert db.session.get(m["PartnerMember"], uid).school_id == sid
-print("PostgreSQL migration preserved synthetic records; concurrent overpayment blocked.")
+# Verify commercial-only migration from the previously deployed school schema.
+with app.app_context():
+    commercial_models = [m[k] for k in ("CommercialPrice","CommercialOrder","CommercialPlan","CommercialReferral")]
+    for model in reversed(commercial_models):
+        model.__table__.drop(db.engine)
+    db.create_all()
+    assert all(inspect(db.engine).has_table(model.__tablename__) for model in commercial_models)
+    assert db.session.get(m["SchoolInvoice"], iid).amount == 100
+    assert m["SchoolReceipt"].query.one().amount == 80
+    assert db.session.get(m["PartnerMember"], uid).school_id == sid
+print("PostgreSQL migration preserved synthetic records including existing invoice and receipt; concurrent overpayment blocked.")
