@@ -1,0 +1,51 @@
+{% extends "base.html" %}{% block title %}Learning support plan | AGEB{% endblock %}{% block content %}
+<p><a href="{{ url_for('partner_support',room=room.id if staff and active and room else none,school=school.id if staff and active and school else none,grade=grade if staff and active and school else none) }}">← Learner support</a></p>
+<div class="page-heading"><div><h1>{{ 'Prepare learning support' if new else 'Learning support plan' }}</h1><p>{{ learner.full_name }} · {{ room.name if room else school.name }}{% if grade %} · {{ grade }}{% endif %}</p></div>{% if p %}<span class="status-tag">{{ p.state|title }}</span>{% endif %}</div>
+{% if staff and summary %}
+<section class="tile"><h2>Learning evidence — staff only</h2>
+<div class="field-grid"><div><h3>{{ 'Shared practice' if school else 'Recorded marks' }}: last 30 days</h3><p><strong>{{ (summary.recent|string)+'%' if summary.recent is not none else 'No recorded result' }}</strong> · {{ summary.recent_n }} results</p></div><div><h3>Previous 30 days</h3><p><strong>{{ (summary.prior|string)+'%' if summary.prior is not none else 'No recorded result' }}</strong> · {{ summary.prior_n }} results</p>{% if summary.change is not none %}<p>Change: {{ '%+.1f'|format(summary.change) }} percentage points</p>{% else %}<p>Not enough comparable records for a trend.</p>{% endif %}</div><div><h3>{{ summary.source }}</h3><p>{{ summary.absent }} absent · {{ summary.recorded }} recorded</p><p>Present {{ summary.attendance.get('Present',0) }} · Late {{ summary.attendance.get('Late',0) }} · Excused {{ summary.attendance.get('Excused',0) }}</p></div></div>
+<h3>Discussion prompts</h3>{% for signal in summary.signals %}<p>{{ signal }}.</p>{% else %}<p>No current rule-based prompts. This does not guarantee that support is unnecessary.</p>{% endfor %}
+{% if summary.strength %}<p>{{ summary.strength }}</p>{% endif %}
+{% if summary.candidates %}<h3>Possible revision focus</h3><ul>{% for r in summary.candidates %}<li>{{ r.title }} · {{ r.subject }} · {{ r.mark }}/{{ r.total }} · {{ r.day }}</li>{% endfor %}</ul><p>Check the actual questions and learning objectives before choosing a topic. These are assessment titles, not automatically identified learning gaps.</p>{% endif %}
+{% if summary.strong %}<h3>Recent successful work</h3><ul>{% for r in summary.strong %}<li>{{ r.title }} · {{ r.subject }} · {{ r.mark }}/{{ r.total }}</li>{% endfor %}</ul>{% endif %}
+<p class="muted">Only valid recorded results from {{ summary.start }} to {{ summary.end }} are counted. {% if school %}Shared practice results are not official grades.{% endif %} Different assessments may have different difficulty and coverage; percentages are not necessarily directly comparable. Use evidence, learner feedback and professional judgement. Do not record health diagnoses, family circumstances or other sensitive information.</p></section>
+{% endif %}
+{% if staff and not active %}<section class="tile"><p>This historical plan is read-only because the learner is no longer in the active class or school. It is not shared with a learner or parent outside the current scope.</p></section>{% endif %}
+{% if staff and active and (new or p.state in ['draft','active']) %}
+<section class="tile"><h2>{{ 'Private support draft' if new or p.state=='draft' else 'Edit shared support plan' }}</h2>
+<p>Fields other than private staff notes will be visible to the learner{% if room %} and currently linked parents{% endif %} after publication. An active plan update creates an in-app notice for regular AGEB learners and linked parents.</p>
+<form method="post" action="{{ url_for('partner_support_new',uid=learner.id,room=room.id if room else none,school=school.id if school else none,grade=grade if school else none) if new else url_for('partner_support_update',pid=p.id) }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label>Learning focus<input name="focus" maxlength="150" required value="{{ p.focus if p else '' }}" placeholder="Build confidence with fractions"></label>
+<label>Approved curriculum topic (optional)<select name="topic_id"><option value="">Teacher-defined focus</option>{% for t in topics %}<option value="{{ t.id }}" {% if p and p.topic_id==t.id %}selected{% endif %}>{{ t.plan.subject }} · {{ t.plan.year }} T{{ t.plan.term }} · Week {{ t.week }} · {{ t.title }}</option>{% endfor %}</select></label>
+<label>Individual learning goal<textarea name="goal" maxlength="1000" required placeholder="What should the learner be able to do?">{{ p.goal if p else '' }}</textarea></label>
+<label>Revision activities<textarea name="revision" maxlength="2000" required placeholder="Choose a topic, practice task and relevant notes">{{ p.revision if p else '' }}</textarea></label>
+<label>Teaching support and next steps<textarea name="steps" maxlength="2000" required>{{ p.steps if p else '' }}</textarea></label>
+<label>Encouraging message for learner and family<textarea name="family_message" maxlength="1000" required>{{ p.family_message if p else '' }}</textarea></label>
+<div class="field-grid"><label>Next review date<input type="date" name="review_due" min="{{ today }}" value="{{ p.review_due if p and p.review_due>=today else today }}" required></label><label>Proposed extra support session (EAT)<input type="datetime-local" name="session_at" value="{{ p.session_at|support_datetime if p and p.session_at else '' }}"></label></div>
+<label>Session arrangements (if set)<textarea name="session_details" maxlength="500" placeholder="Agree with the learner and arrange the existing classroom or supervised meeting.">{{ p.session_details if p else '' }}</textarea></label>
+<p class="muted">A proposed extra lesson is private to this support plan. It does not reserve a teacher timetable slot or create a video meeting; staff must confirm arrangements separately.</p>
+<label>Private staff notes (never shared)<textarea name="private_note" maxlength="1000" placeholder="Academic observations only; no sensitive personal information.">{{ p.private_note if p else '' }}</textarea></label>
+{% if not new %}<label class="checkline"><input type="checkbox" name="confirm" value="yes" required> I have reviewed the changes and the intended audience.</label>{% endif %}
+<button class="button" name="action" value="save">{{ 'Save private draft' if new or p.state=='draft' else 'Save and share update' }}</button>
+{% if p and p.state=='draft' %}<button class="button secondary" name="action" value="publish">Publish support plan</button>{% endif %}
+</form></section>
+{% elif p %}
+<section class="tile"><h2>{{ p.focus }}</h2><h3>Learning goal</h3><p class="partner-pre">{{ p.goal }}</p>
+{% if selected_topic %}<p>Curriculum topic: <a href="{{ url_for('partner_curriculum_plan',pid=selected_topic.plan_id) }}#topic-{{ selected_topic.id }}">{{ selected_topic.title }}</a></p>{% endif %}
+<h3>Revision activities</h3><p class="partner-pre">{{ p.revision }}</p><h3>Support steps</h3><p class="partner-pre">{{ p.steps }}</p><h3>Message from school</h3><p class="partner-pre">{{ p.family_message }}</p>
+<p>Next review: {{ p.review_due }}</p>
+{% if p.session_at %}<p>Proposed session: {{ p.session_at|eat_stamp }} EAT</p><p class="partner-pre">{{ p.session_details }}</p>{% endif %}
+{% if staff and p.private_note %}<h3>Private staff notes</h3><p class="partner-pre">{{ p.private_note }}</p>{% endif %}
+</section>
+{% endif %}
+{% if p and staff and active and p.state=='active' %}
+<section class="tile"><h2>Record a follow-up</h2><form method="post" action="{{ url_for('partner_support_review',pid=p.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Private academic observation<textarea name="observation" maxlength="1200" required placeholder="Record the support delivered and next steps."></textarea></label><label>Optional shared progress update<textarea name="shared" maxlength="1000" placeholder="Use supportive language; do not include private observations or other learners' details."></textarea></label><label class="checkline"><input type="checkbox" name="share" value="yes"> Share the optional progress update with the learner{% if room %} and linked parents{% endif %}.</label><label>Next review date (visible on shared plan)<input type="date" name="review_due" min="{{ today }}" value="{{ p.review_due if p.review_due>=today else today }}" required></label><label class="checkline"><input type="checkbox" name="confirm" value="yes" required> Confirm review and record current academic evidence.</label><button class="button">Save follow-up</button></form></section>
+{% endif %}
+{% if p and staff and active and p.state!='draft' %}
+<section class="tile"><h2>Plan status</h2><form method="post" action="{{ url_for('partner_support_update',pid=p.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label class="checkline"><input type="checkbox" name="confirm" value="yes" required> Confirm status change.</label>{% if p.state=='active' %}<button name="action" value="close" class="button">Close support plan</button>{% endif %}{% if p.state in ['active','closed'] %}<button name="action" value="withdraw" class="button secondary">Withdraw shared plan</button>{% endif %}{% if p.state in ['closed','withdrawn'] %}<button name="action" value="reopen" class="button secondary">Reopen as private draft</button>{% endif %}</form><p class="muted">Closing preserves shared history. Withdrawing or reopening hides the plan, but cannot retract information already viewed.</p></section>
+{% endif %}
+{% if p %}
+<section class="tile"><h2>{{ 'Follow-up history' if staff else 'Shared progress updates' }}</h2>
+{% for r in reviews %}<article><h3>{{ r.created|eat_stamp }} EAT</h3>{% if staff %}<p class="partner-pre">{{ r.observation }}</p><p>Saved evidence: {{ (r.recent_percent|string)+'%' if r.recent_percent is not none else 'No recorded result' }} · {{ r.marked }} results · {{ r.absent }}/{{ r.attendance_records }} absent ({{ r.attendance_source }})</p>{% endif %}{% if r.shared %}<p class="partner-pre">{{ r.shared }}</p>{% endif %}</article>{% else %}<p>No follow-up updates yet.</p>{% endfor %}</section>{% endif %}
+{% endblock %}

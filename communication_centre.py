@@ -12,7 +12,7 @@ from parent_scope import linked_children
 EVERYONE = ("admin", "teacher", "learner", "parent")
 STAFF = ("admin", "teacher")
 CATEGORIES = {"announcement": "Announcements", "lesson": "Lessons", "assessment": "Assessments",
-              "result": "Results", "message": "Parent messages", "question": "Academic questions"}
+              "result": "Results", "message": "Parent messages", "question": "Academic questions", "support": "Learning support"}
 LIMIT = 40
 
 
@@ -198,6 +198,7 @@ def install_communication_centre(app, db, User, Classroom, roles_required):
 
         if role in STAFF:
             items.extend(app.extensions.get("ageb_delivery_notifications", lambda: [])())
+        items.extend(app.extensions.get("ageb_support_notifications", lambda: [])())
         # Upcoming deadlines appear in chronological order; recent notices newest first.
         items.sort(key=lambda item: (not item["urgent"],
                                      item["kind"] in ("lesson", "assessment"),
