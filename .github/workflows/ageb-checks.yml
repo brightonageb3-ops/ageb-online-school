@@ -1,0 +1,53 @@
+name: AGEB isolated regression tests
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: "sqlite://"
+      SECRET_KEY: "test-only-not-for-deployment-123456789"
+      COOKIE_SECURE: "0"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests
+  postgres-upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ageb_test
+          POSTGRES_PASSWORD: disposable-test-only
+          POSTGRES_DB: ageb_upgrade_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ageb_test -d ageb_upgrade_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: "postgresql://ageb_test:disposable-test-only@127.0.0.1:5432/ageb_upgrade_test"
+      SECRET_KEY: "test-only-not-for-deployment-123456789"
+      COOKIE_SECURE: "0"
+      AGEB_DISPOSABLE_POSTGRES_TEST: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - run: PYTHONPATH=. python tests/postgres_upgrade_check.py

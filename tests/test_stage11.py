@@ -46,7 +46,7 @@ class EmailAutomationTests(unittest.TestCase):
             c=app.test_client()
             self.assertEqual(c.post("/jobs/lesson-reminders").status_code,403)
             self.c=c
-            self.post("/register",dict(full_name="New Learner",email="new@example.com",password="NewPassword!123",confirm_password="NewPassword!123",admission_email="yes"),"/register")
+            self.post("/register",dict(full_name="New Learner",email="new@example.com",password="NewPassword!123",confirm_password="NewPassword!123",course="primary",academic_class="P4",admission_email="yes"),"/register")
             new=User.query.filter_by(email="new@example.com").one()
             self.assertFalse(new.approved)
             self.assertEqual(self.run_job(True)["attempted"],0)
@@ -96,7 +96,7 @@ class EmailAutomationTests(unittest.TestCase):
             self.assertEqual(sender.call_args.args[0],"parent@example.com")
             self.assertNotIn("150000",sender.call_args.args[2])
             self.assertEqual(self.run_job()["school_email"]["attempted"],0)
-            self.post("/classrooms",dict(name="Test",level="Primary",subject="Math",description=""),"/classrooms")
+            self.post("/classrooms",dict(name="Test",level="Primary",academic_class="P4",subject="Math",description=""),"/classrooms")
             rid=Classroom.query.one().id
             self.post(f"/classrooms/{rid}/enrol",dict(learner_id=learner),f"/classrooms/{rid}")
             fields=dict(learner_id=learner,day=date.today().isoformat(),status="Absent")
@@ -140,7 +140,7 @@ class EmailAutomationTests(unittest.TestCase):
     def test_admin_admission_failure_no_duplicate(self):
         with patch.dict("os.environ",ENV),patch("lesson_reminders.send_email",side_effect=RuntimeError("mock failure")) as sender:
             self.enable()
-            self.post("/admin/users/create",dict(full_name="Admissions Test",email="new@example.com",role="learner",password="Temporary!12345",admission_email="yes"),"/admin/users/create")
+            self.post("/admin/users/create",dict(full_name="Admissions Test",email="new@example.com",role="learner",academic_class="P4",password="Temporary!12345",admission_email="yes"),"/admin/users/create")
             new=User.query.filter_by(email="new@example.com").one()
             self.assertTrue(new.approved)
             result=self.run_job()["school_email"]
@@ -153,3 +153,4 @@ class EmailAutomationTests(unittest.TestCase):
             self.post(f"/admin/learners/{uid}/delete",dict(confirm="DELETE"),f"/admin/learners/{uid}/delete")
             self.assertIsNone(db.session.get(User,uid))
             self.assertEqual(self.m["SchoolEmailJob"].query.filter_by(user_id=uid).count(),0)
+

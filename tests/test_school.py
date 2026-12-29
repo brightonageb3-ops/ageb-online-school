@@ -53,7 +53,7 @@ class SchoolTest(unittest.TestCase):
         self.assertEqual(self.c.post("/register",data={}).status_code,400)
     def test_workflow_and_permissions(self):
         learner=self.ids["learner"];second=self.ids["second"];parent=self.ids["parent"]
-        self.post("/register",dict(full_name="New Learner",email="new@example.com",password="NewPassword!123",confirm_password="NewPassword!123"),"/register")
+        self.post("/register",dict(full_name="New Learner",email="new@example.com",password="NewPassword!123",confirm_password="NewPassword!123",course="primary",academic_class="P4"),"/register")
         new=User.query.filter_by(email="new@example.com").one();self.assertFalse(new.approved)
         self.login("admin")
         self.post("/admin/users/%d/approve"%new.id,{},"/admin/users")
@@ -62,7 +62,7 @@ class SchoolTest(unittest.TestCase):
         self.post("/admin/fees",dict(learner_id=learner,term="2027 Term 1",amount=200000,paid=50000),"/admin/fees")
         self.assertEqual(self.c.get("/admin/audit").status_code,200)
         self.login("teacher")
-        self.post("/classrooms",dict(name="P4 Maths",level="Primary",subject="Mathematics",description="Class four"),"/classrooms")
+        self.post("/classrooms",dict(name="P4 Maths",level="Primary",academic_class="P4",subject="Mathematics",description="Class four"),"/classrooms")
         rid=Classroom.query.one().id
         room=f"/classrooms/{rid}"
         self.post(room+"/enrol",dict(learner_id=learner),room)
@@ -367,7 +367,7 @@ class SchoolTest(unittest.TestCase):
         models=app.extensions["ageb_models"]
         learner=self.ids["learner"]
         self.login("teacher")
-        self.post("/classrooms",dict(name="Live class",level="Primary",subject="Mathematics"),"/classrooms")
+        self.post("/classrooms",dict(name="Live class",level="Primary",academic_class="P4",subject="Mathematics"),"/classrooms")
         rid=Classroom.query.one().id
         room=f"/classrooms/{rid}"
         self.post(room+"/enrol",dict(learner_id=learner),room)
@@ -386,7 +386,7 @@ class SchoolTest(unittest.TestCase):
         self.post(room+"/live/start",payload,room)
         self.post(room+"/live/start",payload,room,400)
         self.assertIn(b"Open Google Meet",self.c.get(room).data)
-        self.assertEqual(self.c.get(room+"/live/join").location,"https://meet.google.com/abc-defg-hij")
+        self.assertIn(b'href="https://meet.google.com/abc-defg-hij"',self.c.get(room+"/live/join").data)
         self.login("learner")
         state=self.c.get(room+"/live/status")
         self.assertTrue(state.json["open"])
@@ -395,8 +395,8 @@ class SchoolTest(unittest.TestCase):
         self.assertIn("no-store",state.headers["Cache-Control"])
         self.assertIn(b"Join live class",self.c.get(room).data)
         self.assertNotIn(b"abc-defg-hij",self.c.get(room).data)
-        self.assertEqual(self.c.get(room+"/live/join").location,"https://meet.google.com/abc-defg-hij")
-        self.assertEqual(self.c.get(room+"/live/join").headers["Referrer-Policy"],"no-referrer")
+        self.assertIn(b'href="https://meet.google.com/abc-defg-hij"',self.c.get(room+"/live/join").data)
+        self.assertIn(b'referrerpolicy="no-referrer"',self.c.get(room+"/live/join").data)
         self.post(room+"/live/end",{},room,403)
         for who in ["second","parent","other"]:
             self.login(who)
@@ -427,7 +427,7 @@ class SchoolTest(unittest.TestCase):
     def test_private_pdf_materials(self):
         models=app.extensions["ageb_models"]
         self.login("teacher")
-        self.post("/classrooms",dict(name="Private PDF",level="Primary",subject="English"),"/classrooms")
+        self.post("/classrooms",dict(name="Private PDF",level="Primary",academic_class="P4",subject="English"),"/classrooms")
         rid=Classroom.query.one().id
         room=f"/classrooms/{rid}"
         self.post(room+"/enrol",dict(learner_id=self.ids["learner"]),room)
@@ -470,7 +470,8 @@ class SchoolTest(unittest.TestCase):
         from academic_planning import local_today
         models=app.extensions["ageb_models"]
         self.login("teacher")
-        self.post("/classrooms",dict(name="Maths group",level="Primary",subject="Maths"),"/classrooms")
+        self.post("/classrooms",dict(name="Maths group",level="Primary",academic_class="P4",subject="Maths"),"/classrooms")
+        app.extensions["ageb_class_routing"]["confirmed"](self.ids["learner"],"P4");db.session.commit()
         rid=Classroom.query.one().id
         room=f"/classrooms/{rid}"
         self.post(room+"/enrol",dict(learner_id=self.ids["learner"]),room)
@@ -509,7 +510,7 @@ class SchoolTest(unittest.TestCase):
     def test_live_checkin_and_teacher_verified_attendance(self):
         models=app.extensions["ageb_models"]
         self.login("teacher")
-        self.post("/classrooms",dict(name="Live attendance",level="Primary",subject="English"),"/classrooms")
+        self.post("/classrooms",dict(name="Live attendance",level="Primary",academic_class="P4",subject="English"),"/classrooms")
         rid=Classroom.query.one().id
         room=f"/classrooms/{rid}"
         self.post(room+"/enrol",dict(learner_id=self.ids["learner"]),room)
@@ -523,11 +524,12 @@ class SchoolTest(unittest.TestCase):
         path=room+f"/live/attendance/{lid}"
         self.login("learner")
         self.assertEqual(self.c.get(path).status_code,403)
-        self.assertEqual(self.c.get(room+"/live/join").status_code,302)
+        self.assertEqual(self.c.get(room+"/live/join").status_code,200)
         row=db.session.get(models["LiveAttendance"],(lid,uid))
         self.assertIsNone(row.checked_in_at)
         response=self.post(room+"/live/join",{},room,303)
-        self.assertEqual(response.location,"https://meet.google.com/abc-defg-hij")
+        self.assertEqual(response.location,room+"/live/join")
+        self.assertIn(b'href="https://meet.google.com/abc-defg-hij"',self.c.get(response.location).data)
         row=db.session.get(models["LiveAttendance"],(lid,uid))
         initial=row.checked_in_at
         self.assertIsNotNone(initial)
@@ -600,3 +602,4 @@ class SchoolTest(unittest.TestCase):
         self.assertEqual(self.c.get(f"/reports/{uid}/card?start=bad&end={today}").status_code,400)
 
 if __name__=="__main__": unittest.main()
+
