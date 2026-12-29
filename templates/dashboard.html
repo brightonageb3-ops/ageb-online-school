@@ -27,14 +27,14 @@
 {% if current_user.role in ['admin','teacher','learner','parent'] %}
 <section class="portal-section" aria-labelledby="finance-tools"><h2 id="finance-tools">{{ 'Finance & staff' if current_user.role in ['admin','teacher'] else 'Tuition & payments' }}</h2><div class="grid">
 {% if current_user.role=='admin' %}
-<article class="tile"><h3>Teacher management</h3><p>Manage staff profiles, classroom assignments and teaching activity.</p><a href="{{ url_for('teachers') }}">Manage teachers →</a></article>
+<article class="tile"><h3>Recruitment &amp; talent</h3><p>Review vacancies, applications, interviews and teacher development.</p><a href="{{ url_for('partner_recruitment_home') }}">Open recruitment centre →</a></article><article class="tile"><h3>Teacher management</h3><p>Manage staff profiles, classroom assignments and teaching activity.</p><a href="{{ url_for('teachers') }}">Manage teachers →</a></article>
 <article class="tile"><h3>Teacher payroll</h3><p>Monthly salary bills, recorded payments, corrections and payslips.</p><a href="{{ url_for('payroll') }}">Open payroll →</a></article>
 <article class="tile"><h3>Income and expenditure</h3><p>Private school cashbook and tuition summaries.</p><a href="{{ url_for('cashbook') }}">Open cashbook →</a></article>
 <article class="tile"><h3>Tuition records</h3><p>Record termly and monthly tuition, payments received and balances.</p><a href="{{ url_for('fees') }}">Manage fees →</a></article>
 <article class="tile"><h3>Payment methods</h3><p>Configure verified mobile money and bank receiving instructions.</p><a href="{{ url_for('payment_methods') }}">Configure payment options →</a></article>
 <article class="tile"><h3>Payment review</h3><p>Confirm payment references against actual receipts.</p><a href="{{ url_for('review_payments') }}">Review manual claims →</a><p><a href="{{ url_for('online_review') }}">Online payment records →</a></p></article>
 {% elif current_user.role=='teacher' %}
-<article class="tile"><h3>My teaching activity</h3><p>View your profile and classroom activity report.</p><a href="{{ url_for('teacher_profile',uid=current_user.id) }}">Teaching activity →</a></article>
+<article class="tile"><h3>Teaching opportunities</h3><p>Find approved vacancies and record your professional development.</p><a href="{{ url_for('partner_recruitment_home') }}">Open recruitment centre →</a></article><article class="tile"><h3>My teaching activity</h3><p>View your profile and classroom activity report.</p><a href="{{ url_for('teacher_profile',uid=current_user.id) }}">Teaching activity →</a></article>
 <article class="tile"><h3>My payslips</h3><p>View your own monthly compensation and confirmed payments.</p><a href="{{ url_for('payroll') }}">My payslips →</a></article>
 {% else %}
 <article class="tile"><h3>Tuition and payments</h3><p>Choose manual or automatic payment, check payment percentages and download verified receipts.</p><a href="{{ url_for('tuition_payments') }}">View tuition and payments →</a></article>
