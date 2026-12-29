@@ -422,6 +422,8 @@ from curriculum_planning import install_curriculum_planning
 install_curriculum_planning(app, db, User, Classroom, roles_required)
 from learner_support import install_learner_support
 install_learner_support(app, db, User, Classroom, roles_required)
+from quality_assurance import install_quality_assurance
+install_quality_assurance(app, db, User, Classroom, roles_required)
 from staff_mfa import install_staff_mfa
 install_staff_mfa(app, db, User, roles_required)
 
@@ -432,7 +434,7 @@ def recovery_guide():
 
 @app.get("/robots.txt")
 def robots():
-    return Response("User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /dashboard\nDisallow: /classrooms\nDisallow: /assessment/\nDisallow: /reports\nDisallow: /timetable\nDisallow: /school-id\nDisallow: /library\nDisallow: /quiz\nDisallow: /timed-exams\nDisallow: /announcements\nDisallow: /parent-messages\nDisallow: /reminders\nDisallow: /jobs/\nDisallow: /account/email\nDisallow: /admission\nDisallow: /forgot-password\nDisallow: /reset-password\nDisallow: /certificates\nDisallow: /teachers/\nDisallow: /payroll\nDisallow: /learning-centre\nDisallow: /teaching/\nDisallow: /parent-overview\nDisallow: /notifications\nDisallow: /academic-questions\nDisallow: /partners\nSitemap: https://ageb-online-school.onrender.com/sitemap.xml\n", mimetype="text/plain")
+    return Response("User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /dashboard\nDisallow: /classrooms\nDisallow: /assessment/\nDisallow: /reports\nDisallow: /timetable\nDisallow: /school-id\nDisallow: /library\nDisallow: /quiz\nDisallow: /timed-exams\nDisallow: /announcements\nDisallow: /parent-messages\nDisallow: /reminders\nDisallow: /jobs/\nDisallow: /account/email\nDisallow: /admission\nDisallow: /forgot-password\nDisallow: /reset-password\nDisallow: /certificates\nDisallow: /teachers/\nDisallow: /payroll\nDisallow: /learning-centre\nDisallow: /teaching/\nDisallow: /parent-overview\nDisallow: /notifications\nDisallow: /academic-questions\nDisallow: /partners\nDisallow: /quality-assurance\nSitemap: https://ageb-online-school.onrender.com/sitemap.xml\n", mimetype="text/plain")
 
 @app.get("/sitemap.xml")
 def sitemap():

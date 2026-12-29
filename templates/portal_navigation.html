@@ -8,7 +8,7 @@
 {{ navlink('dashboard','Overview') }}
 <div class="nav-group"><h2>Learning</h2>
 {% if current_user.role != 'parent' %}{{ navlink('classrooms','Classrooms') }}{% endif %}
-{{ navlink('timetable','Timetable') }}{{ navlink('partner_curriculum','Curriculum &amp; schemes'|safe) }}{{ navlink('partner_support','Learner support') }}{{ navlink('lesson_attendance','Lesson attendance') }}
+{{ navlink('timetable','Timetable') }}{{ navlink('partner_curriculum','Curriculum &amp; schemes'|safe) }}{{ navlink('partner_support','Learner support') }}{% if current_user.role in ['admin','teacher','learner'] %}{{ navlink('partner_quality','Learning feedback' if current_user.role=='learner' else 'Quality assurance') }}{% endif %}{{ navlink('lesson_attendance','Lesson attendance') }}
 {% if current_user.role == 'parent' %}{{ navlink('parent_overview','My children') }}{% else %}{{ navlink('learning_centre','Learning centre') }}{% endif %}
 {{ navlink('reports','Reports') }}
 {% if current_user.role != 'parent' %}{{ navlink('school_library','Library') }}{% endif %}
