@@ -253,7 +253,7 @@ def install_stage18(app,db,User,Classroom,roles_required):
         if request.method=="GET":
             day=local_today()
             counter_add("trial:"+source,day.isoformat(),utc_now()+timedelta(days=45))
-        msg=f"Hello AGEB ONLINE SCHOOL. I would like to enquire about a trial lesson. Source: {SOURCES[source]}."
+        msg=f"Hello AGEB ONLINE SCHOOLS. I would like to enquire about a trial lesson. Source: {SOURCES[source]}."
         link="https://wa.me/256769793990?"+urlencode({"text":msg})
         return render_template("stage18_trial.html",source=source,contact=link)
     @app.route("/admin/enquiries",methods=["GET","POST"])

@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% block title %}AGEB ONLINE SCHOOL Uganda | Education Without Limits{% endblock %}
+{% block title %}AGEB ONLINE SCHOOLS Uganda | Education Without Limits{% endblock %}
 {% block content %}
 {% if holiday %}{% include "holiday_greeting.html" %}{% endif %}
 <section class="public-hero">
   <div class="hero-copy">
     <a class="admissions-link" href="#contact">2027 admissions are open <span aria-hidden="true">↗</span></a>
-    <h1>AGEB Online <em>School</em></h1>
-    <p><strong>Education Without Limits.</strong> Study from anywhere in Uganda and beyond with AGEB ONLINE SCHOOL. Live teachers, personal timetables, notes and assessments for Primary, O’Level and A’Level.</p>
+    <h1>AGEB Online <em>Schools</em></h1>
+    <p><strong>Education Without Limits.</strong> Study from anywhere in Uganda and beyond with AGEB ONLINE SCHOOLS. Live teachers, personal timetables, notes and assessments for Primary, O’Level and A’Level.</p>
     <div class="actions">{% if current_user.is_authenticated %}<a class="button admission-button" href="{{ url_for('dashboard') }}">Open my dashboard →</a>{% else %}<a class="button admission-button" href="{{ url_for('register') }}">Register as a learner →</a><a class="button secondary" href="{{ url_for('login') }}">Sign in</a>{% endif %}</div>
     <p><a class="button secondary" href="{{ url_for('trial_lesson') }}">Try a free sample lesson</a></p>
     <a class="hero-contact" href="https://wa.me/256769793990">Speak to our admissions team on WhatsApp →</a>
@@ -60,7 +60,7 @@
  <p class="muted fee-note">Monthly tuition applies to each selected programme. Contact the school to confirm enrolment arrangements, schedules and any other applicable charges. Sign in for verified tuition records and configured payment instructions.</p>
 </section>
 <section class="home-section faq-section" id="faq">
- <div class="faq-intro"><h2>Frequently asked questions</h2><p>Answers to common questions from learners, parents and families joining AGEB ONLINE SCHOOL.</p><a href="https://wa.me/256769793990">Have another question? Contact us →</a></div>
+ <div class="faq-intro"><h2>Frequently asked questions</h2><p>Answers to common questions from learners, parents and families joining AGEB ONLINE SCHOOLS.</p><a href="https://wa.me/256769793990">Have another question? Contact us →</a></div>
  <div class="faq-list">
   <details><summary>How do I enrol a learner?</summary><p><a href="{{ url_for('register') }}">Register online</a> with the learner's name, email and chosen programme. If the learner is a minor, a parent or guardian should assist. {% if admission_enabled %}Eligible learners sign in to verify their email and complete the required tuition payment before their account is approved. Other applications require staff review.{% else %}School administration reviews and approves the account before the learner can sign in.{% endif %}</p></details>
   <details><summary>Which classes and subjects does AGEB offer?</summary><p>AGEB teaches all subjects at Primary, O’Level and A’Level. School learners select their exact class during registration so their approved class can be matched to the timetable. Ask admissions about availability for your chosen class and subjects.</p></details>
@@ -71,10 +71,10 @@
   <details><summary>Can I study languages, computer skills or adult education?</summary><p>Yes. AGEB offers Kiswahili, Arabic, French, adult education and a range of computer short courses. Visit <a href="{{ url_for('courses') }}">Short courses</a> for the full list and ask about course schedules.</p></details>
   <details><summary>Can I access notes, exams and academic reports?</summary><p>Approved learners can access the notes and examinations made available in their authorised classrooms. Learners and linked parents can view released academic reports from their accounts.</p></details>
   <details><summary>What should I do if I forget my password?</summary><p>Use <a href="{{ url_for('forgot_password') }}">password recovery</a> with your verified recovery email. If you have not verified your recovery email, contact school administration for help. Never share your password or verification codes.</p></details>
-  <details><summary>Where is the school, and how can I contact it?</summary><p>AGEB ONLINE SCHOOL is located in Kira-Kito, Wakiso District, Uganda. For registration, tuition and lesson enquiries, contact <a href="https://wa.me/256769793990">WhatsApp +256 769 793 990</a>{% if school_contact_email %} or email <a href="mailto:{{ school_contact_email }}">{{ school_contact_email }}</a>{% endif %}.</p></details>
+  <details><summary>Where is the school, and how can I contact it?</summary><p>AGEB ONLINE SCHOOLS is located in Kira-Kito, Wakiso District, Uganda. For registration, tuition and lesson enquiries, contact <a href="https://wa.me/256769793990">WhatsApp +256 769 793 990</a>{% if school_contact_email %} or email <a href="mailto:{{ school_contact_email }}">{{ school_contact_email }}</a>{% endif %}.</p></details>
  </div>
 </section>
-<section class="home-section admissions-panel" id="school-partnerships"><div class="home-heading"><div><h2>Partner with AGEB ONLINE SCHOOL</h2><p>Authorized schools can apply to collaborate on specialist-led online classes and shared learning materials.</p></div></div><a class="button" href="{{ url_for('partner_apply') }}">Explore school partnerships →</a></section>
+<section class="home-section admissions-panel" id="school-partnerships"><div class="home-heading"><div><h2>Partner with AGEB ONLINE SCHOOLS</h2><p>Authorized schools can apply to collaborate on specialist-led online classes and shared learning materials.</p></div></div><a class="button" href="{{ url_for('partner_apply') }}">Explore school partnerships →</a></section>
 <section class="home-section admissions-panel" id="contact">
  <div><h2>Start your learning journey.</h2><p>2027 admissions enquiries · Kira-Kito, Wakiso District, Uganda</p><p>WhatsApp: +256 769 793 990{% if school_contact_email %}<br>Email: {{ school_contact_email }}{% endif %}</p></div>
  <div class="actions"><a class="button admission-button" href="{{ url_for('register') }}">Start registration</a><a class="button secondary" href="https://wa.me/256769793990">Chat on WhatsApp</a></div>

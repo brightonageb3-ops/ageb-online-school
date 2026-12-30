@@ -4,7 +4,7 @@ import hashlib
 import hmac
 from course_catalog import COURSES
 from seasonal_theme import holiday_greeting
-from admission_assistant import PENDING_ENDPOINTS, PAYMENT_ENDPOINTS
+from admission_assistant import PAYMENT_ENDPOINTS
 from class_routing import CLASS_GROUPS, CLASS_NAMES, LEVEL_COURSE, NON_SCHOOL, valid_class
 from flask import Response
 from functools import wraps
@@ -96,7 +96,7 @@ def load_user(user_id):
         return None
     if user.approved:
         return user if app.extensions["ageb_mfa_session_valid"](user) else None
-    if request.endpoint in PENDING_ENDPOINTS and app.extensions["ageb_admission_session"](user):
+    if app.extensions["ageb_pending_access"](user, request.endpoint):
         return user
     return None
 
@@ -106,8 +106,7 @@ def roles_required(*roles):
         @login_required
         def wrapped(*args, **kwargs):
             if not current_user.active or not current_user.approved:
-                pending = (request.endpoint in PENDING_ENDPOINTS and
-                           app.extensions["ageb_admission_session"](current_user))
+                pending = app.extensions["ageb_pending_access"](current_user, request.endpoint)
                 if not pending:
                     logout_user()
                     flash("Your account is awaiting approval or has been disabled.", "warning")
@@ -130,7 +129,7 @@ def inject_school_details():
         except SQLAlchemyError:
             db.session.rollback()
             app.logger.warning("Admission policy unavailable; displaying manual admission information.")
-    return {"school_name": "AGEB ONLINE SCHOOL", "school_motto": "Education Without Limits.",
+    return {"school_name": "AGEB ONLINE SCHOOLS", "school_motto": "Education Without Limits.",
             "school_contact_email": contact_email(), "admission_enabled": admission_enabled}
 
 @app.route("/")
@@ -180,7 +179,7 @@ def register():
             app.extensions["ageb_email_registration"](user, request.form.get("admission_email")=="yes")
             db.session.commit()
             flash("Registration received. Sign in to complete email verification and the required tuition payment." if admission_case else
-                  "Registration received. An AGEB administrator must approve your account before you can sign in.", "success")
+                  "Registration received. Sign in to view your admission status. School administration must approve your account before opening classes.", "success")
             return redirect(url_for("login"))
     return render_template("register.html", selected_course=request.args.get("course","") if request.method=="GET" else request.form.get("course",""))
 
@@ -194,14 +193,16 @@ def login():
             return render_template("login.html"),400
         allowed, attempt_key, attempt_period = app.extensions["ageb_login_attempt"](email)
         user = User.query.filter_by(email=email).first()
-        # Approved, active members can recover access immediately with a correct
-        # password, even if earlier attempts exhausted the cooldown. Pending or
-        # disabled accounts do not gain this exception. Staff MFA still applies.
+        # A failure bucket must never lock out correct credentials for an
+        # active member or an applicant entitled to a restricted admission view.
+        # Approval, partner membership checks and staff MFA remain independent.
         confirmed_access = bool(user and user.active and user.approved and
-                                user.role in ("admin", "teacher", "learner", "parent"))
-        password_valid = bool(user and (allowed or confirmed_access) and user.check_password(password))
-        if not allowed and not (confirmed_access and password_valid):
-            flash("Too many sign-in attempts. Approved, active members can sign in immediately with the correct credentials. Otherwise wait up to 15 minutes or use password recovery.", "warning")
+                                user.role in ("admin", "teacher", "learner", "parent", "partner"))
+        pending_access = bool(user and app.extensions["ageb_pending_access"](user, "admission_portal"))
+        eligible_access = confirmed_access or pending_access
+        password_valid = bool(user and (allowed or eligible_access) and user.check_password(password))
+        if not allowed and not (eligible_access and password_valid):
+            flash("Too many sign-in attempts with incorrect or ineligible credentials. You can retry immediately with the correct credentials for an eligible account, or recover your password.", "warning")
             return render_template("login.html"),429
         if user and user.active and user.approved and password_valid:
             app.extensions["ageb_login_clear"](attempt_key,attempt_period)
@@ -211,11 +212,11 @@ def login():
             login_user(user)
             flash("Welcome back, " + user.full_name + ".", "success")
             return redirect(url_for("dashboard"))
-        if user and app.extensions["ageb_admission_session"](user) and password_valid:
+        if pending_access and password_valid:
             app.extensions["ageb_login_clear"](attempt_key,attempt_period)
             app.extensions["ageb_mfa_clear"]()
             login_user(user)
-            flash("Complete your admission requirements before accessing lessons.", "info")
+            flash("View your admission status and complete any requirements before accessing lessons.", "info")
             return redirect(url_for("admission_portal"))
         if user and (not user.approved or not user.active) and password_valid:
             flash("Your account is not yet approved or is disabled. Please contact AGEB administration.", "warning")
@@ -347,7 +348,7 @@ def disable_user(user_id):
 
 @app.route("/health")
 def health():
-    return {"status": "ok", "application": "AGEB ONLINE SCHOOL"}
+    return {"status": "ok", "application": "AGEB ONLINE SCHOOLS"}
 
 @app.cli.command("create-admin")
 def create_admin():
@@ -484,8 +485,8 @@ def service_error_response(code):
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         '<meta name="robots" content="noindex">'
-        '<title>AGEB ONLINE SCHOOL</title><link rel="stylesheet" href="/static/css/style.css">'
-        '</head><body><main class="container"><h1>AGEB ONLINE SCHOOL</h1>'
+        '<title>AGEB ONLINE SCHOOLS</title><link rel="stylesheet" href="/static/css/style.css">'
+        '</head><body><main class="container"><h1>AGEB ONLINE SCHOOLS</h1>'
         f'<h2>{heading}</h2><p>{message}</p><p><a href="/">Return to school website</a></p>'
         '</main></body></html>',
         status=code, mimetype="text/html",

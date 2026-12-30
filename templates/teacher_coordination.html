@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Teacher coordination | AGEB ONLINE SCHOOL{% endblock %}
+{% block title %}Teacher coordination | AGEB ONLINE SCHOOLS{% endblock %}
 {% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
 {% macro subject_class() %}
 <div class="partner-form-grid"><label>Subject<select name="subject" required><option value="">Choose a subject</option>{% for subject in subjects %}<option>{{ subject }}</option>{% endfor %}</select></label>

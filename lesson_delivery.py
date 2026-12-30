@@ -240,7 +240,7 @@ def install_lesson_delivery(app, db, User, Classroom, roles_required):
             a.lesson.starts, a.lesson.ends, a.lesson.host = starts, ends, p.teacher.full_name
             a.lesson.meeting_url = None
             if changed_teacher:
-                a.lesson.notes = "Replacement specialist assigned by AGEB ONLINE SCHOOL. Updated lesson instructions will be provided."
+                a.lesson.notes = "Replacement specialist assigned by AGEB ONLINE SCHOOLS. Updated lesson instructions will be provided."
             active_issue = issue(rid)
             if active_issue:
                 active_issue.resolved = now()

@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% block title %}Commercial services | AGEB ONLINE SCHOOL{% endblock %}{% block content %}
+{% extends "base.html" %}{% block title %}Commercial services | AGEB ONLINE SCHOOLS{% endblock %}{% block content %}
 <div class="heading-row"><h1>{% if school %}{{ school.name }} - Packages and services{% else %}Commercial services and pricing{% endif %}</h1><a class="button secondary" href="{{ url_for('partner_office',sid=school.id) if school else url_for('partner_network') }}">Back to school office</a></div>
 <p>Amounts in UGX. Existing invoices and agreed offers keep their original prices. No automatic debits or AGEPay integration. Services are fulfilled by AGEB after manual receipt verification.</p>
 {% if not school %}

@@ -45,7 +45,7 @@ class SchoolTest(unittest.TestCase):
         self.assertIn(r.location,"/dashboard")
     def test_public_pages(self):
         r=self.c.get("/");self.assertEqual(r.status_code,200)
-        for phrase in [b"AGEB ONLINE SCHOOL",b"200,000",b"250,000",b"350,000",b"google-site-verification"]:
+        for phrase in [b"AGEB ONLINE SCHOOLS",b"200,000",b"250,000",b"350,000",b"google-site-verification"]:
             self.assertIn(phrase,r.data)
         for path in ["/health","/sitemap.xml","/robots.txt","/static/images/ageb-logo.webp","/static/images/online-learning.png","/static/images/online-teacher.png","/login","/register"]:
             with self.c.get(path) as response: self.assertEqual(response.status_code,200,path)

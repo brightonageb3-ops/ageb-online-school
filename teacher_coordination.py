@@ -359,7 +359,7 @@ def install_teacher_coordination(app, db, User, Classroom, roles_required):
             abort(400, description="This school already has a specialist lesson for that class at this time.")
         lesson = Lesson(title=booking.topic, subject=booking.subject, grade=booking.grade,
                         host=teacher.full_name, starts=booking.starts, ends=booking.ends,
-                        notes="Specialist lesson arranged by AGEB ONLINE SCHOOL. Follow your teacher’s instructions.",
+                        notes="Specialist lesson arranged by AGEB ONLINE SCHOOLS. Follow your teacher’s instructions.",
                         created_by=current_user.id)
         db.session.add(lesson)
         db.session.flush()
