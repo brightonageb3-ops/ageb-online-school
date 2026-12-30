@@ -1,0 +1,22 @@
+/* Low-bandwidth, responsive layout; no external fonts, imagery or scripts. */
+.s24-hero{background:linear-gradient(122deg,#092d63,#145b57);color:white;border-radius:18px;padding:clamp(1.25rem,4vw,2.75rem);margin:0 0 1.25rem;overflow-wrap:anywhere}
+.s24-hero h1,.s24-hero h2,.s24-hero p,.s24-hero .eyebrow{color:white}
+.s24-hero .button.secondary{background:#fff;color:#103b72;border-color:#fff}
+.s24-hero .button{background:#fff;color:#092d63;box-shadow:none}
+.s24-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:1rem;margin:1rem 0}
+.s24-block{border:1px solid #dbe5e8;border-radius:12px;padding:1rem;background:#f3f8fa;min-width:0;overflow-wrap:anywhere}
+.s24-block h3,.s24-entry h3{margin-top:0}
+.s24-tabs,.s24-actions{display:flex;gap:.65rem;flex-wrap:wrap;align-items:center;margin:1rem 0}
+.s24-tabs a{padding:.7rem 1rem;border:1px solid #b8cbd5;border-radius:10px;background:#fff;color:#153f75;font-weight:650;text-decoration:none;min-height:44px}
+.s24-tabs a[aria-current=page]{background:#103b72;color:white;border-color:#103b72}
+.s24-entry{border-top:1px solid #dce4ea;padding:1.1rem 0;min-width:0;overflow-wrap:anywhere}
+.s24-number{font-size:clamp(1.25rem,3vw,1.75rem);font-weight:750;color:#103b72;overflow-wrap:anywhere}
+.s24-pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.s24-details{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:.7rem 1rem;margin:1rem 0}
+.s24-details dt{font-weight:650}.s24-details dd{margin:0;overflow-wrap:anywhere}
+.s24-school-hero{display:flex;flex-wrap:wrap;gap:1.2rem;align-items:center}.s24-school-hero img{object-fit:contain;background:white;border-radius:14px;padding:.4rem}
+.s24-steps li{margin-bottom:1.25rem;padding-left:.4rem}.s24-steps h3{margin-bottom:.35rem}
+.s24-actions .button{min-height:44px;white-space:normal;text-align:center}
+.s24-tabs a:focus-visible,.s24-actions a:focus-visible{outline:3px solid #d6a01a;outline-offset:3px}
+@media(max-width:520px){.s24-actions>a,.s24-actions>button{flex:1 1 100%}.s24-tabs a{flex:1 1 auto;text-align:center}.s24-details{grid-template-columns:1fr;gap:.25rem}.s24-details dd{margin-bottom:.6rem}.s24-hero{border-radius:12px}.s24-entry form{min-width:0}}
+@media(prefers-reduced-motion:reduce){.s24-hero *, .s24-actions *, .s24-tabs *{animation:none!important;transition:none!important}}

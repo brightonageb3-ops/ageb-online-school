@@ -19,6 +19,8 @@
   <a href="{{ url_for('school_library') if current_user.is_authenticated and current_user.role != 'parent' else url_for('home')+'#how-learning' }}"><span class="feature-symbol" aria-hidden="true"><span class="symbol-book"></span></span><div><strong>Learning resources</strong><span>PDF notes, exams and reports</span></div><span class="feature-arrow" aria-hidden="true">↗</span></a>
 </div>
 
+<section class="tile"><h2>Explore AGEB ONLINE SCHOOLS</h2><p>See how the platform works before joining, browse our school network or get started in your preferred introductory language.</p><div class="s24-actions"><a class="button" href="{{ url_for('partner_stage24_demo') }}">Try the demonstration</a><a class="button secondary" href="{{ url_for('partner_stage24_guide') }}">Partnership guide</a><a class="button secondary" href="{{ url_for('partner_stage24_directory') }}">School directory</a><a class="button secondary" href="{{ url_for('partner_stage24_quick') }}">Quick access</a></div></section>
+
 <section class="home-section" id="programmes">
   <div class="home-heading"><div><h2>Find your school programme</h2><p>All subjects at Primary, O’Level and A’Level.</p></div></div>
   <div class="academic-cards">
@@ -79,4 +81,5 @@
  <div><h2>Start your learning journey.</h2><p>2027 admissions enquiries · Kira-Kito, Wakiso District, Uganda</p><p>WhatsApp: +256 769 793 990{% if school_contact_email %}<br>Email: {{ school_contact_email }}{% endif %}</p></div>
  <div class="actions"><a class="button admission-button" href="{{ url_for('register') }}">Start registration</a><a class="button secondary" href="https://wa.me/256769793990">Chat on WhatsApp</a></div>
 </section>
+
 {% endblock %}

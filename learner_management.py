@@ -185,6 +185,18 @@ def install_learner_management(app, db, User, Classroom, roles_required):
                 models["LearnerClass"].query.filter_by(user_id=uid).delete(synchronize_session=False)
             if "Stage18ClassHistory" in models:
                 models["Stage18ClassHistory"].query.filter_by(learner_id=uid).delete(synchronize_session=False)
+            # Stage 24 tickets follow the existing explicit learner deletion.
+            # Keep referral audit history without a link to a removed account.
+            if "Stage24SupportTicket" in models:
+                tickets = models["Stage24SupportTicket"].query.filter_by(owner_id=uid)
+                ids = [row.id for row in tickets.all()]
+                if ids:
+                    models["Stage24SupportMessage"].query.filter(models["Stage24SupportMessage"].ticket_id.in_(ids)).delete(synchronize_session=False)
+                tickets.delete(synchronize_session=False)
+                models["Stage24SupportMessage"].query.filter_by(author_id=uid).update({"author_id":None},synchronize_session=False)
+                leads = models["Stage24ReferralLead"].query.filter_by(learner_id=uid)
+                leads.filter(models["Stage24ReferralLead"].state.in_(("pending","approved"))).update({"state":"rejected"},synchronize_session=False)
+                leads.update({"learner_id":None},synchronize_session=False)
             db.session.delete(user)
             log(f"Permanently deleted non-financial learner record {uid} and dependent records")
             save()

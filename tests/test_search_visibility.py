@@ -6,7 +6,7 @@ from xml.etree import ElementTree
 import test_school as fixture
 
 ROOT = "https://ageb-online-school.onrender.com"
-PUBLIC = ("/", "/courses", "/trial", "/school-partnerships")
+PUBLIC = ("/", "/courses", "/trial", "/school-partnerships", "/schools")
 
 class SearchVisibilityTest(unittest.TestCase):
     setUp = fixture.SchoolTest.setUp

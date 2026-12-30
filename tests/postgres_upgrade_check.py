@@ -80,3 +80,15 @@ with app.app_context():
     assert m["SchoolReceipt"].query.one().amount == 80
     assert db.session.get(m["PartnerMember"], uid).school_id == sid
 print("PostgreSQL migration preserved synthetic records including existing invoice and receipt; concurrent overpayment blocked.")
+# Stage 24 introduces only independent additive tables. Verify the previous
+# production-like schema can acquire them without changing old records.
+with app.app_context():
+    stage24_models = [m[k] for k in ("Stage24SchoolProfile","Stage24SchoolEnquiry","Stage24ReferralAgent","Stage24ReferralLead","Stage24SupportTicket","Stage24SupportMessage")]
+    for model in reversed(stage24_models):
+        model.__table__.drop(db.engine)
+    db.create_all()
+    assert all(inspect(db.engine).has_table(model.__tablename__) for model in stage24_models)
+    assert db.session.get(m["PartnerMember"], uid).school_id == sid
+    assert db.session.get(m["SchoolInvoice"], iid).amount == 100
+    assert m["SchoolReceipt"].query.one().amount == 80
+print("Stage 24 additive PostgreSQL migration preserved synthetic records.")
