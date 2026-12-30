@@ -4,7 +4,7 @@
 {% block content %}
 <div class="parent-portal">
   <header class="parent-hero">
-    <div><p class="parent-eyebrow">AGEB ONLINE SCHOOL</p><h1>Parent portal</h1><p>Stay connected to your children's learning.</p></div>
+    <div><p class="parent-eyebrow">AGEB ONLINE SCHOOLS</p><h1>Parent portal</h1><p>Stay connected to your children's learning.</p></div>
     <a class="button secondary" href="{{ url_for('reminders') }}">Email lesson reminders: {{ 'On' if lesson_reminder_enabled else 'Off' }}</a>
   </header>
   {% if child %}

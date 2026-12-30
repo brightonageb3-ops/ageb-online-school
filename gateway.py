@@ -48,7 +48,7 @@ def safe_checkout(url,current_mode):
     except (ValueError,TypeError,KeyError): return False
 def create_order(ref,amount,email):
     base=public_url()
-    return call_api("Transactions/SubmitOrderRequest",{"id":ref,"currency":"UGX","amount":amount,"description":"AGEB ONLINE SCHOOL tuition","callback_url":base+"/payments/pesapal/callback","cancellation_url":base+"/tuition/payments","notification_id":os.environ["PESAPAL_IPN_ID"],"billing_address":{"email_address":email,"country_code":"UG"}},token())
+    return call_api("Transactions/SubmitOrderRequest",{"id":ref,"currency":"UGX","amount":amount,"description":"AGEB ONLINE SCHOOLS tuition","callback_url":base+"/payments/pesapal/callback","cancellation_url":base+"/tuition/payments","notification_id":os.environ["PESAPAL_IPN_ID"],"billing_address":{"email_address":email,"country_code":"UG"}},token())
 def provider_status(tracking):
     return call_api("Transactions/GetTransactionStatus?"+urlencode({"orderTrackingId":tracking}),token=token())
 

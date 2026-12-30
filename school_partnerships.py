@@ -183,8 +183,12 @@ def install_school_partnerships(app, db, User, roles_required):
         if request.method == "POST":
             if current_user.is_authenticated:
                 abort(403)
-            if not rate("apply", 6):
-                abort(429)
+            # A shared network must not block unrelated schools. The hidden
+            # spam field, CSRF, validated fields, unique contact email and
+            # manual approval protect new applications without an IP quota.
+            if request.form.get("company_website_extra", "").strip():
+                flash("Application received. AGEB will review and contact the authorized school representative.", "success")
+                return redirect(url_for("partner_apply"))
             name, district = field("school_name", 150), field("district", 100)
             contact, email = field("contact_name", 120), email_field("email")
             interest = field("interest", 1000)
@@ -293,8 +297,8 @@ def install_school_partnerships(app, db, User, roles_required):
         if request.method == "POST":
             if current_user.is_authenticated:
                 abort(403)
-            if not rate("join", 25):
-                abort(429)
+            # Check the high-entropy invitation first. Only invalid
+            # invitation attempts count against the shared abuse bucket.
             code = field("code", 80)
             name = field("full_name", 120)
             email = email_field("email")
@@ -304,6 +308,8 @@ def install_school_partnerships(app, db, User, roles_required):
             digest = sha256(code.encode()).hexdigest()
             preliminary = PartnerInvite.query.filter_by(digest=digest).first()
             def invalid():
+                if not rate("join", 25):
+                    abort(429, description="Too many invalid invitation attempts. A valid invitation can still be accepted immediately.")
                 abort(400, description="The invitation cannot be used. Ask your school coordinator or AGEB for a new invitation.")
             if not preliminary:
                 invalid()

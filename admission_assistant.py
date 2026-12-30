@@ -57,6 +57,14 @@ def install_admission_assistant(app, db, User, roles_required):
     def eligible_session(user):
         return bool(user and user.role=="learner" and user.active and not user.approved
                     and db.session.get(AdmissionCase,user.id))
+    def eligible_registration(user):
+        # Manual applications may view their own status but cannot use
+        # payment routes without an AdmissionCase or enter private classes.
+        return bool(user and user.role=="learner" and user.active and not user.approved
+                    and Programme.query.filter_by(learner_id=user.id).first())
+    def pending_access(user, endpoint):
+        return bool((endpoint in PENDING_ENDPOINTS and eligible_session(user)) or
+                    (endpoint in ("admission_portal", "logout") and eligible_registration(user)))
     def verified(user):
         p=db.session.get(Pref,user.id)
         return bool(p and p.verified and p.email==user.email)
@@ -162,8 +170,11 @@ def install_admission_assistant(app, db, User, roles_required):
     def admission_portal():
         user=db.session.get(User,current_user.id)
         if user.approved: return redirect(url_for("dashboard"))
-        if not eligible_session(user): abort(403)
+        if not pending_access(user, "admission_portal"): abort(403)
         row=db.session.get(AdmissionCase,user.id)
+        if not row:
+            if request.method=="POST": abort(400)
+            return render_template("admission_portal.html",case=None)
         s=settings()
         email=app.extensions["ageb_pending_email"]
         if request.method=="POST":
@@ -250,6 +261,6 @@ def install_admission_assistant(app, db, User, roles_required):
             email_ready=app.extensions["ageb_pending_email"]["ready"](),
             totals=dict(pending=User.query.filter_by(role="learner",active=True,approved=False).count(),
                 automated=AdmissionCase.query.filter(AdmissionCase.approved_at.is_not(None)).count()))
-    app.extensions.update(ageb_admission_session=eligible_session,ageb_admission_verified=verified,
+    app.extensions.update(ageb_admission_session=eligible_session,ageb_pending_access=pending_access,ageb_admission_verified=verified,
         ageb_admission_bill_allowed=bill_allowed,ageb_admission_register=register,ageb_admission_run=run,
         ageb_admission_enabled=lambda: bool(settings() and settings().enabled))

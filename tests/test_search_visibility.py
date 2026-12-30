@@ -19,18 +19,20 @@ class SearchVisibilityTest(unittest.TestCase):
         response = self.c.get("/", headers={"User-Agent":"Googlebot"})
         self.assertEqual(response.status_code, 200)
         body = response.get_data(as_text=True)
-        self.assertIn("<title>AGEB ONLINE SCHOOL Uganda", body)
-        self.assertIn("<h1>AGEB Online <em>School</em></h1>", body)
-        self.assertIn('property="og:site_name" content="AGEB ONLINE SCHOOL"', body)
+        self.assertIn("<title>AGEB ONLINE SCHOOLS Uganda", body)
+        self.assertIn("<h1>AGEB Online <em>Schools</em></h1>", body)
+        self.assertIn('property="og:site_name" content="AGEB ONLINE SCHOOLS"', body)
         self.assertIn('name="google-site-verification" content="ISOo3uKPKw8CehIgXFaDtfaK8_YPhlQqqM9POX2CYRc"', body)
         blocks = re.findall(r'<script type="application/ld\+json">(.*?)</script>', body, re.S)
         self.assertEqual(len(blocks), 1)
         graph = json.loads(blocks[0])["@graph"]
         sites = [node for node in graph if node["@type"] == "WebSite"]
         self.assertEqual(len(sites), 1)
-        self.assertEqual(sites[0]["name"], "AGEB ONLINE SCHOOL")
+        self.assertEqual(sites[0]["name"], "AGEB ONLINE SCHOOLS")
         self.assertEqual(sites[0]["url"], ROOT+"/")
+        self.assertEqual(sites[0]["alternateName"], ["AGEB Online Schools", "AGEB Online School"])
         org = next(node for node in graph if node["@type"] == "EducationalOrganization")
+        self.assertEqual(org["name"], "AGEB ONLINE SCHOOLS")
         self.assertEqual(org["logo"], ROOT+"/static/images/ageb-logo.webp")
         self.assertNotIn("'unsafe-inline'", response.headers["Content-Security-Policy"])
         self.assertIn("public-analytics.js", body)
@@ -65,3 +67,21 @@ class SearchVisibilityTest(unittest.TestCase):
         self.assertNotIn(b"public-analytics.js", response.data)
         self.assertNotIn(b'application/ld+json', response.data)
         self.assertNotIn(b"public-analytics.js", self.c.get("/").data)
+
+    def test_rebrand_across_public_and_authenticated_views(self):
+        for path in (*PUBLIC, "/login", "/register"):
+            with self.c.get(path) as response:
+                self.assertEqual(response.status_code, 200, path)
+                self.assertIn(b"AGEB ONLINE SCHOOLS", response.data, path)
+                self.assertNotRegex(response.get_data(as_text=True), r"AGEB ONLINE SCHOOL(?!S)")
+        with self.c.get("/static/manifest.webmanifest") as response:
+            manifest = response.get_json(force=True)
+        self.assertEqual(manifest["name"], "AGEB ONLINE SCHOOLS")
+        self.assertEqual(manifest["start_url"], "/")
+        self.assertEqual(self.c.get("/health").get_json()["status"], "ok")
+        for role in ("admin", "teacher", "learner", "parent"):
+            self.login(role)
+            with self.c.get("/dashboard") as response:
+                self.assertEqual(response.status_code, 200, role)
+                self.assertIn(b"AGEB ONLINE SCHOOLS", response.data, role)
+                self.assertNotRegex(response.get_data(as_text=True), r"AGEB ONLINE SCHOOL(?!S)")

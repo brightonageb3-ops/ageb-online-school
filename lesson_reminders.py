@@ -31,11 +31,11 @@ class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs): return None
 
 def send_email(email,subject,body,timeout=2.5):
-    data={"sender":{"name":"AGEB ONLINE SCHOOL","email":os.environ["BREVO_SENDER_EMAIL"].strip()},
+    data={"sender":{"name":"AGEB ONLINE SCHOOLS","email":os.environ["BREVO_SENDER_EMAIL"].strip()},
           "to":[{"email":email}],"subject":subject,"textContent":body}
     reply=contact_email()
     if reply:
-        data["replyTo"]={"email":reply,"name":"AGEB ONLINE SCHOOL"}
+        data["replyTo"]={"email":reply,"name":"AGEB ONLINE SCHOOLS"}
     req=Request("https://api.brevo.com/v3/smtp/email",data=json.dumps(data).encode("utf-8"),
                 headers={"api-key":os.environ["BREVO_API_KEY"].strip(),"Content-Type":"application/json","Accept":"application/json"},method="POST")
     with build_opener(NoRedirect()).open(req,timeout=timeout) as response:
@@ -105,7 +105,7 @@ def install_lesson_reminders(app,db,User,Classroom,roles_required,csrf):
             return redirect(url_for("reminder_admin"))
         session["last_reminder_test"]=now
         try:
-            send_email(current_user.email,"AGEB: email connection test","This is a test from AGEB ONLINE SCHOOL. If you received it, the school's email provider delivered the message.",timeout=7)
+            send_email(current_user.email,"AGEB: email connection test","This is a test from AGEB ONLINE SCHOOLS. If you received it, the school's email provider delivered the message.",timeout=7)
         except HTTPError as exc:
             flash(f"Email provider rejected the test (HTTP {exc.code}). Review your Brevo sender, permissions and API security.","danger")
         except Exception:

@@ -197,7 +197,7 @@ def install_staff_mfa(app, db, User, roles_required):
         seed = pending_seed(user)
         image = None
         if seed:
-            uri = pyotp.TOTP(seed).provisioning_uri(name=user.email, issuer_name="AGEB ONLINE SCHOOL")
+            uri = pyotp.TOTP(seed).provisioning_uri(name=user.email, issuer_name="AGEB ONLINE SCHOOLS")
             qr = qrcode.make(uri, image_factory=qrcode.image.svg.SvgPathImage, box_size=8, border=4)
             buf = io.BytesIO()
             qr.save(buf)
