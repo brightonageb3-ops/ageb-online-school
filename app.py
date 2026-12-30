@@ -177,6 +177,7 @@ def register():
             if request.form.get("lesson_email")=="yes":
                 db.session.add(app.extensions["ageb_models"]["ReminderPreference"](user_id=user.id,email=user.email,enabled=True))
             app.extensions["ageb_email_registration"](user, request.form.get("admission_email")=="yes")
+            app.extensions["ageb_stage24_attribute"]("learner", user.id, request.form.get("referral_code",""))
             db.session.commit()
             flash("Registration received. Sign in to complete email verification and the required tuition payment." if admission_case else
                   "Registration received. Sign in to view your admission status. School administration must approve your account before opening classes.", "success")
@@ -439,6 +440,8 @@ from commercial_services import install_commercial
 install_commercial(app, db, User, roles_required)
 from institutional_tools import install_institutional_tools
 install_institutional_tools(app, db, User, roles_required)
+from stage24 import install_stage24
+install_stage24(app, db, User, roles_required)
 
 @app.get("/admin/recovery-guide")
 @roles_required("admin")
@@ -451,7 +454,16 @@ def robots():
 
 @app.get("/sitemap.xml")
 def sitemap():
-    return Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://ageb-online-school.onrender.com/</loc></url><url><loc>https://ageb-online-school.onrender.com/courses</loc></url><url><loc>https://ageb-online-school.onrender.com/trial</loc></url><url><loc>https://ageb-online-school.onrender.com/school-partnerships</loc></url></urlset>',mimetype="application/xml")
+    from xml.sax.saxutils import escape
+    root = "https://ageb-online-school.onrender.com"
+    paths = ["/", "/courses", "/trial", "/school-partnerships", "/schools"]
+    try:
+        paths.extend(url_for("partner_stage24_school_public", slug=slug) for slug in app.extensions["ageb_stage24_public_slugs"]())
+    except SQLAlchemyError:
+        db.session.rollback()
+    xml = '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+    xml += "".join("<url><loc>"+escape(root+path)+"</loc></url>" for path in paths) + "</urlset>"
+    return Response(xml, mimetype="application/xml")
 
 @app.after_request
 def protect_response(response):
@@ -464,6 +476,9 @@ def protect_response(response):
         response.headers["Content-Security-Policy"] = response.headers["Content-Security-Policy"].replace("script-src 'self'", "script-src 'self' https://www.googletagmanager.com").replace("img-src 'self' data:", "img-src 'self' data: https://*.google-analytics.com https://*.googletagmanager.com") + "; connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com"
     if request.endpoint == "partner_apply" or (response.status_code == 200 and request.endpoint in ("home", "courses", "trial_lesson") and current_user.is_authenticated):
         response.headers["Cache-Control"] = "no-store"
+    if request.endpoint in ("partner_stage24_school_public", "partner_stage24_directory") and response.status_code == 200 and request.method == "GET" and not current_user.is_authenticated:
+        response.headers["Cache-Control"] = "no-store"
+        return response
     if request.endpoint not in ("home","courses","trial_lesson","static","robots","sitemap","health","partner_apply"):
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Robots-Tag"] = "noindex"
@@ -524,6 +539,7 @@ def database_error_page(error):
 @app.errorhandler(400)
 @app.errorhandler(403)
 @app.errorhandler(404)
+@app.errorhandler(409)
 @app.errorhandler(413)
 @app.errorhandler(500)
 def error_page(error):
@@ -531,7 +547,7 @@ def error_page(error):
     if code == 500:
         rollback_failed_request()
         return service_error_response(500)
-    message = getattr(error,"description","") if code == 400 else {403:"You do not have access to this page.",404:"Page not found.",413:"The upload is too large.",500:"The school platform encountered an error. Please try again later."}.get(code,"Request could not be completed.")
+    message = getattr(error,"description","") if code in (400,409) else {403:"You do not have access to this page.",404:"Page not found.",413:"The upload is too large.",500:"The school platform encountered an error. Please try again later."}.get(code,"Request could not be completed.")
     return render_template("error.html",code=code,message=message),code
 
 with app.app_context():

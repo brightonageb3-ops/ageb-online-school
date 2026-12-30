@@ -13,6 +13,7 @@
   <label>Programme of interest<select name="course" data-class-source="course" required><option value="">Select a programme</option>{% for code,name in course_choices %}<option value="{{ code }}" {% if code==selected_course %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
   <label>Exact school class (required for Primary, O’Level and A’Level)<select name="academic_class" data-class-target>{% set selected_academic_class=request.form.get("academic_class","") %}{% include "academic_class_choices.html" %}</select><small>Select Primary 1–7, Senior 1–4 or Senior 5–6 to match your programme. Leave blank for other courses.</small></label>
   <label>Current skill level (for adult, language and computer courses)<select name="stage"><option>Not specified</option><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></label>
+<label>Referral code (optional)<input name="referral_code" maxlength="24" value="{{ request.form.get('referral_code',request.args.get('ref',''))[:24] }}" autocomplete="off"></label>
   <label>Password<input type="password" name="password" required minlength="10" autocomplete="new-password"><small>Use at least 10 characters.</small></label>
   <label>Confirm password<input type="password" name="confirm_password" required minlength="10" autocomplete="new-password"></label>
   <label class="checkline"><input type="checkbox" name="admission_email" value="yes"> Email me registration and admission updates at this address (I am authorised to use it).</label>

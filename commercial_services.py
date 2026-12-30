@@ -196,6 +196,8 @@ def install_commercial(app, db, User, roles_required):
         if sid==ref:abort(400)
         # Lock both in stable order.
         for key in sorted((sid,ref)):school(key,True)
+        if app.extensions.get("ageb_stage24_school_reward", lambda sid:False)(sid):
+            abort(409,description="A referral reward was already approved for this school.")
         oid=integer("order_id",1,2147483647)
         order=CommercialOrder.query.filter_by(id=oid,school_id=sid,status="fulfilled").first_or_404()
         if not order.account_limit or not order.invoice_id:abort(400)

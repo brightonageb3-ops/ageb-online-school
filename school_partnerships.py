@@ -195,9 +195,12 @@ def install_school_partnerships(app, db, User, roles_required):
             if request.form.get("authority") != "yes":
                 abort(400, description="Confirm that you are authorized to contact AGEB for this school.")
             if not PartnerSchool.query.filter_by(contact_email=email).first():
-                db.session.add(PartnerSchool(name=name, district=district, contact_name=contact,
-                                             contact_email=email, interest=interest))
+                school = PartnerSchool(name=name, district=district, contact_name=contact,
+                                       contact_email=email, interest=interest)
+                db.session.add(school)
                 try:
+                    db.session.flush()
+                    app.extensions["ageb_stage24_attribute"]("school", school.id, request.form.get("referral_code",""))
                     db.session.commit()
                 except IntegrityError:
                     db.session.rollback()
