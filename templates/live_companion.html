@@ -16,7 +16,21 @@
     <section class="tile companion-board">
       <h2>Shared lesson notes</h2>
       <p class="companion-paper" data-board>{{ state.board or 'Your teacher has not published notes yet.' }}</p>
+      <div data-shared-resources>
+      {% for resource in state.resources %}
+        <p><a class="button secondary" href="{{ resource.url }}" target="_blank" rel="noopener">Read {{ resource.title }} ↗</a></p>
+      {% endfor %}
+      </div>
       {% if manage %}
+      <form method="post" class="companion-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="lesson_id" value="{{ lesson.id }}">
+        <label>Share a library PDF with this class
+          <select name="item_id" required><option value="">Select a resource</option>{% for item in library_options %}<option value="{{ item.id }}">{{ item.title }} · {{ item.category }}</option>{% endfor %}</select>
+        </label>
+        <button class="button secondary" name="action" value="share_library" type="submit">Share reading link</button>
+        <p class="muted">Only school-wide and this classroom's approved resources can be shared. Learners open the reader in a new tab without leaving the lesson.</p>
+      </form>
       <form method="post" class="companion-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="lesson_id" value="{{ lesson.id }}">

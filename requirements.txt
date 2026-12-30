@@ -8,3 +8,4 @@ qrcode==8.2
 cryptography==46.0.7
 pyotp==2.9.0
 Pillow==13.0.0
+pypdfium2==5.13.0

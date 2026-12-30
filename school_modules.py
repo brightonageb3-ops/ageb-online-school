@@ -5,6 +5,7 @@ from flask import abort, flash, redirect, render_template, request, send_file, u
 from flask_login import current_user, logout_user
 from werkzeug.utils import secure_filename
 from learner_management import validate_fee_change
+from pdf_reader import reader_response
 
 def install(app, db, User, Classroom, roles_required):
     all_roles = ("admin", "teacher", "learner", "parent")
@@ -227,6 +228,23 @@ def install(app, db, User, Classroom, roles_required):
         access(room_for(lesson.room_id))
         if not lesson.pdf: abort(404)
         return send_file(BytesIO(lesson.pdf), mimetype="application/pdf", as_attachment=True, download_name=lesson.filename, max_age=0)
+    @app.get("/lessons/<int:lid>/read")
+    @roles_required("admin","teacher","learner")
+    def lesson_read(lid):
+        lesson=db.get_or_404(Lesson,lid);access(room_for(lesson.room_id))
+        if not lesson.pdf: abort(404)
+        return reader_response(lesson.title,lesson.pdf,url_for("classroom",rid=lesson.room_id),
+                               url_for("lesson_download",lid=lid),url_for("lesson_inline",lid=lid),
+                               url_for("lesson_read",lid=lid))
+
+    @app.get("/lessons/<int:lid>/original")
+    @roles_required("admin","teacher","learner")
+    def lesson_inline(lid):
+        lesson=db.get_or_404(Lesson,lid);access(room_for(lesson.room_id))
+        if not lesson.pdf: abort(404)
+        return send_file(BytesIO(lesson.pdf),mimetype="application/pdf",as_attachment=False,
+                         download_name=lesson.filename,max_age=0)
+
     @app.post("/classrooms/<int:rid>/assessment")
     @roles_required(*staff)
     def add_assessment(rid):

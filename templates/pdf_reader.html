@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} | Read online | AGEB{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static',filename='css/digital-library.css') }}">
+<section class="pdf-reader">
+  <a href="{{ back }}">← Back to resources</a>
+  <h1>{{ title }}</h1>
+  <p class="muted">Read online without downloading. Only the page you choose is loaded.</p>
+  <div class="lib-actions">
+    <a class="button secondary" href="{{ inline }}" target="_blank" rel="noopener">Open original PDF in a new tab</a>
+    <a class="button secondary" href="{{ download }}">Download PDF</a>
+    <button class="button secondary" type="button" data-reader-copy hidden>Copy reading link</button>
+    <span role="status" data-reader-status></span>
+  </div>
+  {% if current_user.role in ['admin','teacher'] %}<p class="muted">To present, open this reader in a separate browser tab and use Present now in Google Meet. To send it to enrolled learners, choose the library resource in the interactive live lesson companion.</p>{% endif %}
+  {% if content %}
+    {% macro navigation() %}
+    <nav class="pdf-reader-nav" aria-label="PDF page navigation">
+      {% if number>1 %}<a class="button secondary" href="{{ reader }}?page={{ number-1 }}">← Previous</a>{% endif %}
+      <form method="get" action="{{ reader }}"><label>Page <input type="number" name="page" min="1" max="{{ content.count }}" value="{{ number }}" required></label><span>of {{ content.count }}</span><button class="button secondary">Go</button></form>
+      {% if number<content.count %}<a class="button secondary" href="{{ reader }}?page={{ number+1 }}">Next →</a>{% endif %}
+    </nav>
+    {% endmacro %}
+    {{ navigation() }}
+    <div class="pdf-reader-paper"><img src="data:image/jpeg;base64,{{ content.image }}" alt="Page {{ number }} of {{ title }}. A text version is available below when the PDF contains text."></div>
+    {{ navigation() }}
+    {% if content.links %}<section class="tile pdf-reader-links"><h2>Links on this page</h2><p class="muted">Open original learning resources on their source websites.</p><ul>{% for link in content.links %}<li><a href="{{ link }}" target="_blank" rel="noopener noreferrer">{{ link }}</a></li>{% endfor %}</ul></section>{% endif %}
+    {% if content.text %}<details class="tile"><summary>Read as selectable text</summary><div class="prewrap pdf-reader-text">{{ content.text }}</div></details>{% endif %}
+  {% else %}<section class="tile"><h2>This PDF could not be displayed</h2><p>It may be damaged or password-protected. Try opening or downloading the original, or ask your teacher for another copy.</p></section>{% endif %}
+</section>
+<script src="{{ url_for('static',filename='js/pdf-reader.js') }}" defer></script>
+{% endblock %}
