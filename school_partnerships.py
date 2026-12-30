@@ -8,6 +8,7 @@ import re
 import secrets
 import time
 
+from pdf_reader import reader_response
 from flask import abort, flash, redirect, render_template, request, send_file, url_for
 from flask_login import current_user
 from sqlalchemy.exc import IntegrityError
@@ -520,6 +521,23 @@ def install_school_partnerships(app, db, User, roles_required):
         if not lesson.filename or not lesson.pdf:
             abort(404)
         return send_file(BytesIO(lesson.pdf), download_name=lesson.filename, as_attachment=True, mimetype="application/pdf", max_age=0)
+
+    @app.get("/partners/lessons/<int:lid>/read")
+    @roles_required("admin", PARTNER)
+    def partner_read(lid):
+        lesson, _ = lesson_access(lid)
+        if not lesson.filename or not lesson.pdf: abort(404)
+        return reader_response(lesson.title,lesson.pdf,url_for("partner_lesson",lid=lid),
+                               url_for("partner_download",lid=lid),url_for("partner_inline",lid=lid),
+                               url_for("partner_read",lid=lid))
+
+    @app.get("/partners/lessons/<int:lid>/original")
+    @roles_required("admin", PARTNER)
+    def partner_inline(lid):
+        lesson, _ = lesson_access(lid)
+        if not lesson.filename or not lesson.pdf: abort(404)
+        return send_file(BytesIO(lesson.pdf),download_name=lesson.filename,as_attachment=False,
+                         mimetype="application/pdf",max_age=0)
 
     def progress_lock(lid, member):
         # Serialize learner submissions and join records on the user row.

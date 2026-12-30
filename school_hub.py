@@ -7,6 +7,7 @@ from qrcode.image.svg import SvgPathImage
 from flask import abort, flash, redirect, render_template, request, send_file, url_for
 from flask_login import current_user
 from parent_scope import selected_child
+from pdf_reader import reader_response
 from class_routing import CLASS_NAMES
 from sqlalchemy.orm import joinedload
 from werkzeug.utils import secure_filename
@@ -318,6 +319,21 @@ def install_school_hub(app, db, User, Classroom, roles_required):
         response=send_file(BytesIO(row.pdf),mimetype="application/pdf",as_attachment=True,download_name=row.filename,max_age=0)
         response.headers["Cache-Control"]="private, no-store"
         return response
+
+    @app.get("/library/<int:iid>/read")
+    @roles_required("admin","teacher","learner")
+    def library_read(iid):
+        row=db.get_or_404(LibraryItem,iid);library_access(row)
+        return reader_response(row.title, row.pdf, url_for("school_library"),
+                               url_for("library_download",iid=iid),url_for("library_inline",iid=iid),
+                               url_for("library_read",iid=iid))
+
+    @app.get("/library/<int:iid>/original")
+    @roles_required("admin","teacher","learner")
+    def library_inline(iid):
+        row=db.get_or_404(LibraryItem,iid);library_access(row)
+        return send_file(BytesIO(row.pdf),mimetype="application/pdf",as_attachment=False,
+                         download_name=row.filename,max_age=0)
 
     @app.route("/library/<int:iid>/edit",methods=["GET","POST"])
     @roles_required(*staff)

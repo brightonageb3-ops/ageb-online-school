@@ -3,6 +3,7 @@
 Video/audio remain on Google Meet. No learner-to-learner chat or media capture.
 """
 from datetime import timedelta
+import re
 from flask import abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user
 
@@ -56,10 +57,34 @@ def install_live_companion(app, db, User, roles_required, room_for, access,
                         db.or_(LiveParticipation.hand_up.is_(True), LiveParticipation.question_pending.is_(True)))
                 .order_by(LiveParticipation.learner_id).limit(200).all())
 
+    def shareable_resources(rid):
+        # The library is installed after live classrooms. Resolve the model at request time.
+        Item = models["LibraryItem"]
+        return Item.query.filter(Item.archived.is_(False),
+                                 db.or_(Item.room_id.is_(None), Item.room_id == rid))
+
+    def shared_links(room, content):
+        # Only explicit school reader paths become clickable. Never trust arbitrary hrefs.
+        ids = list(dict.fromkeys(int(i) for i in re.findall(
+            r"(?m)^/library/([1-9][0-9]{0,9})/read$", content) if int(i) <= 2147483647))[:50]
+        if not ids:
+            return []
+        Item = models["LibraryItem"]
+        allowed = {r.id: r for r in shareable_resources(room.id).filter(Item.id.in_(ids)).all()}
+        return [{"title": allowed[i].title, "url": url_for("library_read", iid=i)}
+                for i in ids if i in allowed]
+
+    def resource_options(room, manage):
+        if not manage:
+            return []
+        Item = models["LibraryItem"]
+        return shareable_resources(room.id).order_by(Item.created.desc(), Item.id.desc()).limit(100).all()
+
     def snapshot(room, lesson, manage):
         board = db.session.get(LiveBoard, lesson.id)
         result = {"open": True, "lesson_id": lesson.id, "board": board.content if board else "",
-                  "revision": board.revision if board else 0}
+                  "revision": board.revision if board else 0,
+                  "resources": shared_links(room, board.content if board else "")}
         if manage:
             result["queue"] = [
                 {"id": item.learner_id, "name": name, "hand": item.hand_up,
@@ -116,13 +141,30 @@ def install_live_companion(app, db, User, roles_required, room_for, access,
                         return render_template("live_companion.html", room=room, live=live,
                             lesson=lesson, manage=manage, state=snapshot(room, lesson, manage),
                             ends=(live.expires+timedelta(hours=3)).strftime("%H:%M EAT"),
-                            draft=text), 409
+                            draft=text, library_options=resource_options(room, manage)), 409
                     if board is None:
                         board = LiveBoard(lesson_id=lesson.id, content="", revision=0)
                         db.session.add(board)
                     board.content = text
                     board.revision += 1
                     flash("Shared lesson notes updated.", "success")
+                elif action == "share_library":
+                    item_id = integer("item_id")
+                    Item = models["LibraryItem"]
+                    item = shareable_resources(room.id).filter(Item.id == item_id).first_or_404()
+                    board = db.session.get(LiveBoard, lesson.id)
+                    link = url_for("library_read", iid=item.id)
+                    content = board.content if board else ""
+                    if link not in content.splitlines():
+                        updated = (content.rstrip() + "\n\n" + link).strip()
+                        if len(updated) > 3000:
+                            abort(400, description="The notes board is full. Shorten the existing notes first.")
+                        if board is None:
+                            board = LiveBoard(lesson_id=lesson.id, content="", revision=0)
+                            db.session.add(board)
+                        board.content = updated
+                        board.revision += 1
+                    flash("Library reading link shared with enrolled learners.", "success")
                 elif action in ("lower", "answer"):
                     learner_id = integer("learner_id")
                     row = db.session.get(LiveParticipation, (lesson.id, learner_id))
@@ -177,4 +219,5 @@ def install_live_companion(app, db, User, roles_required, room_for, access,
 
         return render_template("live_companion.html", room=room, live=live,
             lesson=lesson, manage=manage, state=snapshot(room, lesson, manage),
-            ends=(live.expires+timedelta(hours=3)).strftime("%H:%M EAT"), draft=None)
+            ends=(live.expires+timedelta(hours=3)).strftime("%H:%M EAT"), draft=None,
+            library_options=resource_options(room, manage))

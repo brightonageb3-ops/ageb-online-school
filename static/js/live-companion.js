@@ -5,7 +5,7 @@
   const pick = (selector) => root.querySelector(selector);
   const status = pick("[data-status]");
   const manages = root.dataset.manage === "yes";
-  let busy = false, stopped = false, queueSignature = "";
+  let busy = false, stopped = false, queueSignature = "", resourceSignature = "";
   let timer;
   function text(selector, value) {
     const node = pick(selector);
@@ -57,6 +57,21 @@
     }
     list.replaceChildren(fragment);
   }
+  function updateResources(resources) {
+    const list = pick("[data-shared-resources]");
+    if (!list || list.contains(document.activeElement)) return;
+    const signature = JSON.stringify(resources);
+    if (signature === resourceSignature) return;
+    resourceSignature = signature;
+    const fragment = document.createDocumentFragment();
+    for (const resource of resources || []) {
+      if (!/^\/library\/[1-9][0-9]*\/read$/.test(resource.url)) continue;
+      const link = element("a", "Read " + resource.title + " ↗", "button secondary");
+      link.href = resource.url; link.target = "_blank"; link.rel = "noopener";
+      const p = document.createElement("p"); p.append(link); fragment.append(p);
+    }
+    list.replaceChildren(fragment);
+  }
   function updateMine(mine) {
     text("[data-checkin]", mine.checked_in ? "Check-in recorded. Your teacher confirms attendance." : "Check in when you are ready to participate.");
     disable("[data-checkin-button]", mine.checked_in);
@@ -96,6 +111,7 @@
         close(); return;
       }
       text("[data-board]", data.board || "Your teacher has not published notes yet.");
+      updateResources(data.resources);
       if (manages) updateQueue(data.queue);
       else updateMine(data.mine);
       status.textContent = "Notes and participation updated. Refreshes about every 25 seconds while visible.";
