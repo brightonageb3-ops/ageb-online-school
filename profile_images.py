@@ -152,12 +152,16 @@ def install_profile_images(app, db, User, roles_required):
         if not current_user.is_authenticated:
             return False
         if not hasattr(g, "ageb_has_profile_photo"):
-            g.ageb_has_profile_photo = bool(db.session.query(ProfilePhoto.user_id).filter_by(user_id=current_user.id).first())
+            # A template may be rendering a 400 response from another form.
+            # Never flush that route's partially validated pending changes.
+            with db.session.no_autoflush:
+                g.ageb_has_profile_photo = bool(db.session.query(ProfilePhoto.user_id).filter_by(user_id=current_user.id).first())
         return g.ageb_has_profile_photo
 
     def has_logo(sid):
-        return bool(db.session.query(SchoolProfile.school_id).filter(
-            SchoolProfile.school_id == sid, SchoolProfile.logo.is_not(None)).first())
+        with db.session.no_autoflush:
+            return bool(db.session.query(SchoolProfile.school_id).filter(
+                SchoolProfile.school_id == sid, SchoolProfile.logo.is_not(None)).first())
 
     @app.context_processor
     def inject_profile_images():
