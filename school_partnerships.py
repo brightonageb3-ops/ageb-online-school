@@ -8,6 +8,8 @@ import re
 import secrets
 import time
 
+import lesson_reminders as mail
+
 from pdf_reader import reader_response
 from flask import abort, flash, redirect, render_template, request, send_file, url_for
 from flask_login import current_user
@@ -68,6 +70,17 @@ def install_school_partnerships(app, db, User, roles_required):
         revoked = db.Column(db.Boolean, nullable=False, default=False)
         school = db.relationship(PartnerSchool)
 
+    class PartnerPortalActivation(db.Model):
+        """One short-lived, hashed first-coordinator activation per school."""
+        __tablename__ = "partner_portal_activation"
+        school_id = db.Column(db.Integer, db.ForeignKey("partner_school.id", ondelete="CASCADE"), primary_key=True)
+        email = db.Column(db.String(255), nullable=False)
+        digest = db.Column(db.String(64), nullable=False)
+        expires = db.Column(db.DateTime, nullable=False)
+        requested_at = db.Column(db.DateTime, nullable=False)
+        day = db.Column(db.String(10), nullable=False)
+        requests = db.Column(db.Integer, nullable=False, default=1)
+
     class PartnerLesson(db.Model):
         __tablename__ = "partner_lesson"
         id = db.Column(db.Integer, primary_key=True)
@@ -100,7 +113,8 @@ def install_school_partnerships(app, db, User, roles_required):
         quiz_total = db.Column(db.Integer)
 
     m.update(PartnerSchool=PartnerSchool, PartnerMember=PartnerMember, PartnerInvite=PartnerInvite,
-             PartnerLesson=PartnerLesson, PartnerGrant=PartnerGrant, PartnerProgress=PartnerProgress)
+             PartnerLesson=PartnerLesson, PartnerGrant=PartnerGrant, PartnerProgress=PartnerProgress,
+             PartnerPortalActivation=PartnerPortalActivation)
 
     def audit(message):
         db.session.add(Audit(actor_id=current_user.id, action=message))
@@ -188,7 +202,7 @@ def install_school_partnerships(app, db, User, roles_required):
             # spam field, CSRF, validated fields, unique contact email and
             # manual approval protect new applications without an IP quota.
             if request.form.get("company_website_extra", "").strip():
-                flash("Application received. AGEB will review and contact the authorized school representative.", "success")
+                flash("Application received. After AGEB approves your school, activate your school portal using the registered contact email.", "success")
                 return redirect(url_for("partner_apply"))
             name, district = field("school_name", 150), field("district", 100)
             contact, email = field("contact_name", 120), email_field("email")
@@ -209,7 +223,7 @@ def install_school_partnerships(app, db, User, roles_required):
                 except IntegrityError:
                     db.session.rollback()
             # Same response for duplicates; don't expose registered school records.
-            flash("Application received. AGEB will review and contact the authorized school representative.", "success")
+            flash("Application received. After AGEB approves your school, activate your school portal using the registered contact email.", "success")
             return redirect(url_for("partner_apply"))
         return render_template("partner_apply.html")
 
@@ -234,10 +248,14 @@ def install_school_partnerships(app, db, User, roles_required):
             abort(400, description="Choose a valid status change and confirm that you verified the school.")
         school.status = status
         if status != "approved":
+            activation = db.session.get(PartnerPortalActivation, sid)
+            if activation:
+                activation.digest = ""
+                activation.expires = now()
             PartnerInvite.query.filter_by(school_id=sid, used_at=None, revoked=False).update({"revoked": True}, synchronize_session=False)
         audit(f"Partner school {sid} status changed to {status}")
         db.session.commit()
-        flash("Partnership status updated.", "success")
+        flash("Partnership approved. The verified school representative can now activate the school portal using the registered contact email, or you can create a private coordinator invitation." if status == "approved" else "Partnership status updated.", "success")
         return redirect(url_for("partner_manage", sid=sid))
 
     @app.get("/partners/schools/<int:sid>")
@@ -249,9 +267,118 @@ def install_school_partnerships(app, db, User, roles_required):
         invites = PartnerInvite.query.filter_by(school_id=sid).order_by(PartnerInvite.id.desc()).limit(100).all()
         grants = (PartnerLesson.query.join(PartnerGrant, PartnerGrant.lesson_id == PartnerLesson.id)
                   .filter(PartnerGrant.school_id == sid).order_by(PartnerLesson.starts.desc()).limit(100).all())
+        has_coordinator = PartnerMember.query.filter_by(school_id=sid, role="coordinator").first() is not None
         return render_template("partner_manage.html", school=school, members=members, invites=invites, grants=grants,
+                               has_coordinator=has_coordinator, activation_email_ready=app.extensions["ageb_pending_email"]["ready"](),
                                roles=MEMBER_ROLES if current_user.role == "admin" else ("teacher", "learner"),
                                grades=CLASS_NAMES, now=now())
+
+    def may_activate(school):
+        # The registered contact is eligible only after explicit school approval,
+        # and only for the FIRST coordinator. Never take over an existing account
+        # or bypass a coordinator who has been disabled by AGEB.
+        return bool(school and school.status == "approved"
+                    and not PartnerMember.query.filter_by(school_id=school.id, role="coordinator").first()
+                    and not User.query.filter_by(email=school.contact_email).first()
+                    and PartnerMember.query.filter_by(school_id=school.id).count()
+                    < app.extensions.get("ageb_commercial_account_limit", lambda sid: 300)(school.id))
+
+    def activation_school(email):
+        return PartnerSchool.query.filter_by(contact_email=email).populate_existing().with_for_update().first()
+
+    @app.route("/partners/activate", methods=["GET", "POST"])
+    def partner_activate():
+        if request.method == "POST":
+            if current_user.is_authenticated:
+                abort(403)
+            email = email_field("email")
+            action = request.form.get("action")
+            if action == "request":
+                # No public endpoint exposes a school's approval or account status.
+                # Email only the stored approved contact; no arbitrary recipients.
+                message = ("If this is an approved school with no coordinator account and email delivery is enabled, "
+                           "a code may be sent to the registered contact email. Check your inbox and spam folder. "
+                           "If you already have an account, sign in; otherwise contact AGEB for a private invitation.")
+                if request.form.get("company_website_extra", "").strip():
+                    flash(message, "info")
+                    return redirect(url_for("partner_activate"))
+                if app.extensions["ageb_pending_email"]["ready"]():
+                    school = activation_school(email)
+                    stamp = now()
+                    if may_activate(school):
+                        row = db.session.get(PartnerPortalActivation, school.id, populate_existing=True)
+                        day = stamp.date().isoformat()
+                        if (row is None or (row.requested_at <= stamp-timedelta(minutes=20)
+                                and (row.day != day or row.requests < 3))):
+                            # Reserve a global daily cap in an atomic counter, then
+                            # reacquire the school lock because the counter commits.
+                            sid = school.id
+                            if app.extensions["ageb_rate_attempt"]("partner-activation-mail", day,
+                                    stamp+timedelta(days=2), cap=20):
+                                school = school_lock(sid)
+                                row = db.session.get(PartnerPortalActivation, sid, populate_existing=True)
+                                if (may_activate(school) and school.contact_email == email and
+                                        (row is None or (row.requested_at <= stamp-timedelta(minutes=20)
+                                         and (row.day != day or row.requests < 3)))):
+                                    code = secrets.token_urlsafe(32)
+                                    if row is None:
+                                        row = PartnerPortalActivation(school_id=sid, requests=0)
+                                        db.session.add(row)
+                                    row.requests = row.requests+1 if row.day == day else 1
+                                    row.day = day
+                                    row.email = email
+                                    row.digest = sha256(code.encode()).hexdigest()
+                                    row.expires = stamp+timedelta(minutes=45)
+                                    row.requested_at = stamp
+                                    # Only a digest is stored. Reserve before the network
+                                    # call; ambiguous failures must not cause auto-resends.
+                                    db.session.commit()
+                                    try:
+                                        mail.send_email(email, "AGEB: activate your approved school portal",
+                                            f"Open {mail.SITE}/partners/activate and enter your registered school email and this one-time code:\n\n{code}\n\n"
+                                            "Create your own password. The code expires in 45 minutes. Do not share it. "
+                                            "Ignore this message if you did not request school portal activation.")
+                                    except Exception:
+                                        app.logger.warning("Partner activation email not confirmed; details withheld.")
+                flash(message, "info")
+                return redirect(url_for("partner_activate"))
+            if action != "activate":
+                abort(400)
+            code = request.form.get("code", "").strip()
+            password = request.form.get("password", "")
+            if not 12 <= len(password) <= 200 or password != request.form.get("confirm"):
+                abort(400, description="Enter matching passwords of 12–200 characters.")
+            school = activation_school(email)
+            row = db.session.get(PartnerPortalActivation, school.id, populate_existing=True) if school else None
+            valid = (may_activate(school) and row is not None and row.email == email
+                     and row.expires > now() and re.fullmatch(r"[A-Za-z0-9_-]{43}", code)
+                     and hmac.compare_digest(row.digest, sha256(code.encode()).hexdigest()))
+            if not valid:
+                db.session.rollback()
+                if not rate("activation-invalid", 25):
+                    abort(429, description="Too many invalid codes. A valid code can still be used immediately.")
+                abort(400, description="The activation code or account is invalid or expired. Request a new code or contact AGEB.")
+            # The school row lock serializes against suspension and invitation
+            # acceptance. Unique user email also protects simultaneous registrations.
+            user = User(full_name=school.contact_name, email=email, role=PARTNER, approved=True, active=True)
+            user.set_password(password)
+            db.session.add(user)
+            try:
+                db.session.flush()
+                db.session.add(PartnerMember(user_id=user.id, school_id=school.id, role="coordinator", active=True))
+                db.session.add(m["SchoolEmailPreference"](user_id=user.id, email=email, verified=True))
+                row.digest = ""
+                row.expires = now()
+                PartnerInvite.query.filter_by(school_id=school.id, email=email, used_at=None, revoked=False).update(
+                    {"revoked": True}, synchronize_session=False)
+                db.session.add(Audit(actor_id=user.id, action=f"Activated first coordinator for partner school {school.id}"))
+                db.session.commit()
+            except IntegrityError:
+                db.session.rollback()
+                abort(400, description="The account could not be activated. Sign in or contact AGEB.")
+            flash("Your school portal is activated. Sign in with your registered contact email and new password.", "success")
+            return redirect(url_for("partner_sign_in"))
+        return render_template("partner_activate.html", email_ready=app.extensions["ageb_pending_email"]["ready"]())
 
     @app.post("/partners/schools/<int:sid>/invite")
     @roles_required("admin", PARTNER)
