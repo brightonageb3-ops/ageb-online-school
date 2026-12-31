@@ -76,7 +76,7 @@
   <details><summary>Where is the school, and how can I contact it?</summary><p>AGEB ONLINE SCHOOLS is located in Kira-Kito, Wakiso District, Uganda. For registration, tuition and lesson enquiries, contact <a href="https://wa.me/256769793990">WhatsApp +256 769 793 990</a>{% if school_contact_email %} or email <a href="mailto:{{ school_contact_email }}">{{ school_contact_email }}</a>{% endif %}.</p></details>
  </div>
 </section>
-<section class="home-section admissions-panel" id="school-partnerships"><div class="home-heading"><div><h2>Partner with AGEB ONLINE SCHOOLS</h2><p>Authorized schools can apply to collaborate on specialist-led online classes and shared learning materials.</p></div></div><a class="button" href="{{ url_for('partner_apply') }}">Explore school partnerships →</a></section>
+<section class="home-section admissions-panel" id="school-partnerships"><div class="home-heading"><div><h2>Partner with AGEB ONLINE SCHOOLS</h2><p>Authorized schools can apply to collaborate on specialist-led online classes and shared learning materials.</p></div></div><a class="button" href="{{ url_for('partner_apply') }}">Explore school partnerships →</a> <a class="button secondary" href="{{ url_for('partner_sign_in') }}">Partner school sign in</a></section>
 <section class="home-section admissions-panel" id="contact">
  <div><h2>Start your learning journey.</h2><p>2027 admissions enquiries · Kira-Kito, Wakiso District, Uganda</p><p>WhatsApp: +256 769 793 990{% if school_contact_email %}<br>Email: {{ school_contact_email }}{% endif %}</p></div>
  <div class="actions"><a class="button admission-button" href="{{ url_for('register') }}">Start registration</a><a class="button secondary" href="https://wa.me/256769793990">Chat on WhatsApp</a></div>
