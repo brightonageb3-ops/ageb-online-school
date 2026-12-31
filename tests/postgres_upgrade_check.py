@@ -105,3 +105,57 @@ with app.app_context():
     assert db.session.get(m["SchoolInvoice"], iid).amount == 100
     assert m["SchoolReceipt"].query.one().amount == 80
 print("Additive profile-image migration preserved synthetic account, school and financial records.")
+
+# The self-service portal activation table is additive and must preserve
+# historic schools, user membership and fee/payment records.
+with app.app_context():
+    activation_model = m["PartnerPortalActivation"]
+    activation_model.__table__.drop(db.engine)
+    db.create_all()
+    assert inspect(db.engine).has_table(activation_model.__tablename__)
+    assert db.session.get(m["PartnerSchool"],sid).name == "Synthetic School"
+    assert db.session.get(m["PartnerMember"],uid).school_id == sid
+    assert db.session.get(m["SchoolInvoice"],iid).amount == 100
+    assert m["SchoolReceipt"].query.one().amount == 80
+print("Additive partner portal activation migration preserved school and financial records.")
+
+# Concurrent attempts to activate the same first coordinator are serialized
+# by the school row, even when both have the correct activation code.
+from datetime import timedelta
+from school_partnerships import now as partner_now
+from unittest.mock import patch
+with app.app_context():
+    timestamp = partner_now()
+    db.session.add(m["SchoolEmailSettings"](id=1,enabled=True))
+    db.session.commit()
+    # Validate the production-driver rate bucket: accepted insert/increment,
+    # then a conflict at the cap. No real emails are sent in CI.
+    counter=app.extensions["ageb_rate_attempt"]
+    assert counter("ci-activation-rate","1",timestamp+timedelta(minutes=20),cap=2)
+    assert counter("ci-activation-rate","1",timestamp+timedelta(minutes=20),cap=2)
+    assert not counter("ci-activation-rate","1",timestamp+timedelta(minutes=20),cap=2)
+activation_request=app.test_client()
+with patch("school_partnerships.mail.configured",return_value=True),patch("school_partnerships.mail.send_email") as send:
+    r=activation_request.post("/partners/activate",data=dict(csrf_token=csrf(activation_request,"/partners/activate"),
+        email="school@example.test",action="request"))
+    assert r.status_code==302
+    assert send.call_count==1, "An approved school must receive one activation email."
+    assert send.call_args.args[0]=="school@example.test"
+    token=re.search(r"\b[A-Za-z0-9_-]{43}\b",send.call_args.args[2]).group()
+activation_clients = [app.test_client(),app.test_client()]
+activation_tokens = [csrf(c,"/partners/activate") for c in activation_clients]
+activation_gate=Barrier(2)
+def activate_once(i):
+    activation_gate.wait(timeout=10)
+    return activation_clients[i].post("/partners/activate",data=dict(
+        csrf_token=activation_tokens[i],action="activate",email="school@example.test",code=token,
+        password="SyntheticTestPassword!123",confirm="SyntheticTestPassword!123")).status_code
+with ThreadPoolExecutor(max_workers=2) as pool:
+    results=sorted(pool.map(activate_once,range(2)))
+assert results == [302,400], results
+with app.app_context():
+    coordinator=User.query.filter_by(email="school@example.test").one()
+    assert db.session.get(m["PartnerMember"],coordinator.id).school_id==sid
+    assert m["PartnerMember"].query.filter_by(school_id=sid,role="coordinator").count()==1
+    assert db.session.get(m["PartnerPortalActivation"],sid).digest==""
+print("Concurrent first coordinator activation permits exactly one account.")

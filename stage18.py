@@ -106,9 +106,11 @@ def install_stage18(app,db,User,Classroom,roles_required):
         statement=ins.values(key=key,period=period,expires=expires,count=1)
         kwargs={"index_elements":["key","period"],"set_":{"count":Stage18Counter.count+1}}
         if cap is not None: kwargs["where"]=Stage18Counter.count<cap
-        result=db.session.execute(statement.on_conflict_do_update(**kwargs))
+        # PostgreSQL drivers can report an unavailable rowcount for upserts.
+        # RETURNING distinguishes accepted increments from a capped conflict.
+        count=db.session.execute(statement.on_conflict_do_update(**kwargs).returning(Stage18Counter.count)).scalar_one_or_none()
         db.session.commit()
-        return result.rowcount==1
+        return count is not None
 
     def login_attempt(email):
         # Persist a short-lived pseudonymous bucket, not a plaintext email or IP.
