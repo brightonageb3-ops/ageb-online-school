@@ -196,11 +196,14 @@ def install_school_partnerships(app, db, User, roles_required):
             if request.form.get("authority") != "yes":
                 abort(400, description="Confirm that you are authorized to contact AGEB for this school.")
             if not PartnerSchool.query.filter_by(contact_email=email).first():
+                from profile_images import read_image_upload
+                logo = read_image_upload("logo", logo=True)
                 school = PartnerSchool(name=name, district=district, contact_name=contact,
                                        contact_email=email, interest=interest)
                 db.session.add(school)
                 try:
                     db.session.flush()
+                    app.extensions["ageb_set_school_logo"](school, logo)
                     app.extensions["ageb_stage24_attribute"]("school", school.id, request.form.get("referral_code",""))
                     db.session.commit()
                 except IntegrityError:
@@ -330,11 +333,13 @@ def install_school_partnerships(app, db, User, roles_required):
                     or PartnerMember.query.filter_by(school_id=school.id).count() >= app.extensions.get("ageb_commercial_account_limit", lambda sid: 300)(school.id)):
                 invalid()
             # A single partner role deliberately does not inherit legacy teacher/learner privileges.
+            photo = app.extensions["ageb_read_profile_photo"]()
             user = User(full_name=name, email=email, role=PARTNER, approved=True, active=True)
             user.set_password(password)
             db.session.add(user)
             try:
                 db.session.flush()
+                app.extensions["ageb_set_profile_photo"](user.id, photo)
                 db.session.add(PartnerMember(user_id=user.id, school_id=school.id, role=invite.role, grade=invite.grade))
                 invite.used_at = now()
                 db.session.add(Audit(actor_id=user.id, action=f"Accepted partnership invitation for school {school.id}"))

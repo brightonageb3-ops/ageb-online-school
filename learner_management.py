@@ -197,6 +197,8 @@ def install_learner_management(app, db, User, Classroom, roles_required):
                 leads = models["Stage24ReferralLead"].query.filter_by(learner_id=uid)
                 leads.filter(models["Stage24ReferralLead"].state.in_(("pending","approved"))).update({"state":"rejected"},synchronize_session=False)
                 leads.update({"learner_id":None},synchronize_session=False)
+            if "ProfilePhoto" in models:
+                models["ProfilePhoto"].query.filter_by(user_id=uid).delete(synchronize_session=False)
             db.session.delete(user)
             log(f"Permanently deleted non-financial learner record {uid} and dependent records")
             save()

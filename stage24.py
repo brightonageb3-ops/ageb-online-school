@@ -3,7 +3,6 @@ All workflows are local and opt-in. No external payment, email, AI or monitoring
 """
 from collections import Counter, deque
 from datetime import datetime, timedelta, timezone
-from io import BytesIO
 import re
 import secrets
 import threading
@@ -172,20 +171,6 @@ def install_stage24(app, db, User, roles_required):
         return SchoolProfile.query.join(School).filter(SchoolProfile.slug == slug,
             SchoolProfile.state == "published", School.status == "approved").first_or_404()
 
-    def profile_logo(raw):
-        # Decode bounded raster files and re-encode pixels to remove metadata.
-        from PIL import Image, UnidentifiedImageError
-        try:
-            with Image.open(BytesIO(raw)) as im:
-                if im.format not in ("PNG", "JPEG", "WEBP") or not (1 <= im.width <= 1200 and 1 <= im.height <= 1200) or getattr(im, "n_frames", 1) != 1:
-                    raise ValueError()
-                im.load()
-                out = BytesIO()
-                im.convert("RGBA" if "A" in im.getbands() else "RGB").save(out, "WEBP", quality=85)
-                return out.getvalue()
-        except (OSError, ValueError, UnidentifiedImageError, Image.DecompressionBombError):
-            abort(400, description="Upload one PNG, JPEG or WebP logo, at most 1200 × 1200 pixels.")
-
     @app.get("/demo")
     def partner_stage24_demo():
         role = request.args.get("role", "school")
@@ -220,13 +205,8 @@ def install_stage24(app, db, User, roles_required):
                 currency = request.form.get("preferred_currency")
                 if currency not in CURRENCIES:
                     abort(400)
-                upload = request.files.get("logo")
-                replacement = None
-                if upload and upload.filename:
-                    raw = upload.stream.read(524289)
-                    if len(raw) > 524288:
-                        abort(400, description="School logo must be 512 KB or smaller.")
-                    replacement = profile_logo(raw)
+                from profile_images import read_image_upload
+                replacement = read_image_upload("logo", logo=True)
                 if not profile:
                     profile = SchoolProfile(school_id=sid, slug=slug_for(school))
                     db.session.add(profile)
@@ -236,7 +216,7 @@ def install_stage24(app, db, User, roles_required):
                 profile.state = "review"
                 profile.updated = now()
                 if replacement is not None:
-                    profile.logo = replacement
+                    app.extensions["ageb_set_profile_logo"](profile, replacement)
                 elif request.form.get("remove_logo") == "yes":
                     profile.logo = None
                 audit(f"Submitted public school profile for review: school {sid}")

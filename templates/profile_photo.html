@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% block title %}My profile photo | AGEB ONLINE SCHOOLS{% endblock %}{% block content %}
+<section class="form-card">
+  <div class="profile-heading">
+    {% if has_profile_photo() %}<img class="profile-avatar profile-avatar-large" src="{{ url_for('partner_profile_photo_image') }}" width="96" height="96" alt="Your profile photo">{% else %}<span class="profile-avatar profile-avatar-large profile-initial" aria-hidden="true">{{ current_user.full_name[0]|upper }}</span>{% endif %}
+    <div><h1>My profile photo</h1><p>{{ current_user.full_name }}</p></div>
+  </div>
+  <p>Upload or replace your photo to personalize your school portal. You can remove it at any time. Your photo is not shared on the school directory, website or other learners' pages.</p>
+  <form method="post" enctype="multipart/form-data"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% include 'profile_photo_fields.html' %}
+    <button class="button" name="action" value="save">Save profile photo</button>
+  </form>
+  {% if has_profile_photo() %}<form class="profile-remove" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button secondary" name="action" value="remove">Remove my photo</button></form>{% endif %}
+  <p><a href="{{ url_for('dashboard') if current_user.approved else url_for('admission_portal') }}">Back to my portal</a></p>
+</section>
+{% endblock %}

@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% block title %}Complete your admission | AGEB{% endblock %}
 {% block content %}
-<section class="dashboard-banner"><div><p class="eyebrow">Learner admissions</p><h1>Complete your admission</h1><p>Welcome, {{ current_user.full_name }}. Complete the requirements below before opening private classes.</p></div></section>
+<section class="dashboard-banner"><div><p class="eyebrow">Learner admissions</p><div class="profile-heading">{% if has_profile_photo() %}<img class="profile-avatar profile-avatar-large" src="{{ url_for('partner_profile_photo_image') }}" alt="Your profile photo" width="96" height="96">{% endif %}<h1>Complete your admission</h1></div><a class="profile-hub-link" href="{{ url_for('partner_profile_photo') }}">Add or change my profile photo</a><p>Welcome, {{ current_user.full_name }}. Complete the requirements below before opening private classes.</p></div></section>
 {% if not case %}<section class="tile"><h2>Application received</h2><p>Your learner account is awaiting school administration approval. Sign in at any time to check your status. Lessons, notes, exams and payment records remain private until you are authorized.</p><p><a class="button" href="{{ url_for('admission_portal') }}">Check status</a> <a class="button secondary" href="https://wa.me/256769793990">Contact admissions</a></p></section>
 {% else %}
 {% if not enabled %}<div class="alert warning">Automatic approval is paused. You can complete the requirements, but school administration must approve you or resume the assistant.</div>{% endif %}

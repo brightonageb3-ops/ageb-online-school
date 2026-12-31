@@ -161,10 +161,12 @@ def register():
         elif User.query.filter_by(email=email).first():
             flash("An account with that email already exists.", "danger")
         else:
+            photo = app.extensions["ageb_read_profile_photo"]()
             user = User(full_name=full_name, email=email, role="learner", approved=False, active=True)
             user.set_password(password)
             db.session.add(user)
             db.session.flush()
+            app.extensions["ageb_set_profile_photo"](user.id, photo)
             if course in CLASS_GROUPS:
                 app.extensions["ageb_class_routing"]["requested"](user.id,grade)
                 stage=grade
@@ -303,10 +305,12 @@ def admin_create_user():
         elif User.query.filter_by(email=email).first():
             flash("That email address is already registered.", "danger")
         else:
+            photo = app.extensions["ageb_read_profile_photo"]()
             user = User(full_name=full_name, email=email, role=role, approved=True, active=True)
             user.set_password(password)
             db.session.add(user)
             db.session.flush()
+            app.extensions["ageb_set_profile_photo"](user.id, photo)
             models = app.extensions["ageb_models"]
             if role=="learner":app.extensions["ageb_class_routing"]["confirmed"](user.id,grade)
             db.session.add(models["ResetRequired"](user_id=user.id))
@@ -442,6 +446,8 @@ from institutional_tools import install_institutional_tools
 install_institutional_tools(app, db, User, roles_required)
 from stage24 import install_stage24
 install_stage24(app, db, User, roles_required)
+from profile_images import install_profile_images
+install_profile_images(app, db, User, roles_required)
 
 @app.get("/admin/recovery-guide")
 @roles_required("admin")
@@ -481,7 +487,11 @@ def protect_response(response):
         return response
     if request.endpoint not in ("home","courses","trial_lesson","static","robots","sitemap","health","partner_apply"):
         response.headers["Cache-Control"] = "no-store"
-        response.headers["X-Robots-Tag"] = "noindex"
+        if request.endpoint in ("partner_profile_photo_image", "partner_school_logo_image"):
+            response.headers["X-Robots-Tag"] = "noindex, noimageindex"
+            response.headers["Cache-Control"] = "private, no-store"
+        else:
+            response.headers["X-Robots-Tag"] = "noindex"
     return response
 
 def service_error_response(code):
