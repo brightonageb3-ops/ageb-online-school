@@ -2,7 +2,7 @@
 <a href="{{ url_for(endpoint) }}"{% if request.endpoint == endpoint %} aria-current="page" class="nav-active"{% endif %}>{{ label }}</a>
 {%- endmacro %}
 <aside class="portal-sidebar">
-<div class="sidebar-account"><span class="account-initial" aria-hidden="true">{{ current_user.full_name[0]|upper }}</span><div><strong>{{ current_user.full_name }}</strong><small>{{ current_user.role|title }} portal</small></div></div>
+<div class="sidebar-account">{% if request.endpoint != 'password' and has_profile_photo() %}<img class="profile-avatar" src="{{ url_for('partner_profile_photo_image') }}" alt="Your profile photo" width="44" height="44">{% else %}<span class="account-initial" aria-hidden="true">{{ current_user.full_name[0]|upper }}</span>{% endif %}<div><strong>{{ current_user.full_name }}</strong><small>{{ current_user.role|title }} portal</small></div></div>
 <button class="portal-nav-toggle" type="button" aria-controls="portal-navigation" aria-expanded="false" hidden>School navigation <span aria-hidden="true">▾</span></button>
 <nav id="portal-navigation" aria-label="School portal navigation">
 {{ navlink('dashboard','Overview') }}
@@ -18,7 +18,7 @@
 {% elif current_user.role in ['learner','parent'] %}<div class="nav-group"><h2>Fees</h2>{{ navlink('tuition_payments','Tuition &amp; payments'|safe) }}</div>
 {% elif current_user.role == 'teacher' %}<div class="nav-group"><h2>Staff</h2>{{ navlink('payroll','My payslips') }}{{ navlink('partner_coordination','Specialist teaching') }}{{ navlink('partner_delivery','Specialist lesson delivery') }}</div>{% endif %}
 <div class="nav-group"><h2>Communication</h2>{{ navlink('partner_stage24_support','Support centre') }}{{ navlink('notifications','Notification centre') }}{% if current_user.role != 'parent' %}{{ navlink('academic_questions','Academic questions') }}{% endif %}{{ navlink('announcements','Announcements') }}{% if current_user.role in ['admin','teacher','parent'] %}{{ navlink('parent_messages','Messages') }}{% endif %}{% if current_user.role in ['learner','parent'] %}{{ navlink('reminders','Lesson reminders') }}{% elif current_user.role == 'admin' %}{{ navlink('reminder_admin','Reminder status') }}{% endif %}</div>
-<div class="nav-group"><h2>Account</h2>{{ navlink('school_email_preferences','Email &amp; security'|safe) }}{{ navlink('my_school_card','My identity card') }}{{ navlink('password','Change password') }}<a href="{{ url_for('dashboard') }}#learning-tools">All school tools</a></div>
+<div class="nav-group"><h2>Account</h2><a href="{{ url_for('partner_profile_photo') }}">My profile photo</a>{{ navlink('school_email_preferences','Email &amp; security'|safe) }}{{ navlink('my_school_card','My identity card') }}{{ navlink('password','Change password') }}<a href="{{ url_for('dashboard') }}#learning-tools">All school tools</a></div>
 </nav>
 </aside>
 

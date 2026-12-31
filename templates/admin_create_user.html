@@ -1,8 +1,9 @@
 {% extends "base.html" %}{% block title %}Create account | AGEB{% endblock %}
 {% block content %}
 <section class="form-card"><p class="eyebrow">ADMINISTRATION</p><h1>Create an account</h1><p>Accounts created by an administrator are approved and active immediately.</p>
-<form method="post">
+<form method="post" enctype="multipart/form-data">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{% include "profile_photo_fields.html" %}
 <label>Full name<input name="full_name" required maxlength="120"></label>
 <label>Email address<input type="email" name="email" required></label>
 <label>Account role<select name="role" data-class-source="role" required><option value="learner">Learner</option><option value="teacher">Teacher</option><option value="parent">Parent</option><option value="admin">Administrator</option></select></label>

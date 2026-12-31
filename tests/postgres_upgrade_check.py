@@ -92,3 +92,16 @@ with app.app_context():
     assert db.session.get(m["SchoolInvoice"], iid).amount == 100
     assert m["SchoolReceipt"].query.one().amount == 80
 print("Stage 24 additive PostgreSQL migration preserved synthetic records.")
+
+# Verify the new photo table can be added on a previously initialized DB,
+# retaining accounts, school records, and existing payments.
+with app.app_context():
+    photo_model = m["ProfilePhoto"]
+    photo_model.__table__.drop(db.engine)
+    db.create_all()
+    assert inspect(db.engine).has_table(photo_model.__tablename__)
+    assert db.session.get(User, uid).email == "learner@example.test"
+    assert db.session.get(m["PartnerMember"], uid).school_id == sid
+    assert db.session.get(m["SchoolInvoice"], iid).amount == 100
+    assert m["SchoolReceipt"].query.one().amount == 80
+print("Additive profile-image migration preserved synthetic account, school and financial records.")

@@ -1,0 +1,14 @@
+.profile-upload { border:1px solid #d1dde8; border-radius:14px; padding:16px; margin:16px 0; min-width:0; background:#f6f9fc; }
+.profile-upload legend { font-weight:700; color:var(--navy,#092d63); padding:0 6px; }
+.profile-upload input[type=file], input[type=file][name=logo] { display:block; max-width:100%; width:100%; box-sizing:border-box; }
+.profile-upload input::file-selector-button, input[type=file][name=logo]::file-selector-button { padding:8px 10px; border:0; border-radius:8px; margin-right:8px; background:#dce9f7; color:#092d63; font-weight:600; cursor:pointer; }
+.profile-heading { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+.profile-heading h1 { margin:0; overflow-wrap:anywhere; }
+.profile-heading p { margin:4px 0 0; }
+.profile-avatar { width:44px; height:44px; border-radius:50%; object-fit:cover; border:2px solid #d0e1f5; background:#e5eef9; flex:0 0 auto; display:inline-block; }
+.profile-avatar-large, .school-badge-large { width:96px; height:96px; }
+.profile-initial { display:inline-flex; align-items:center; justify-content:center; font-weight:700; color:#092d63; font-size:2rem; background:#e5eef9; }
+.school-badge { object-fit:contain; padding:6px; box-sizing:border-box; background:#fff; border:1px solid #d1dde8; border-radius:12px; flex:0 0 auto; }
+.profile-remove { margin:16px 0; }
+.profile-hub-link { display:inline-block; margin-top:6px; font-size:.87rem; }
+@media (max-width: 460px) { .profile-heading { gap:10px; }.profile-avatar-large,.school-badge-large { width:72px;height:72px; } .profile-upload { padding:10px; } }

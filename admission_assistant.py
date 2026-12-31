@@ -64,7 +64,7 @@ def install_admission_assistant(app, db, User, roles_required):
                     and Programme.query.filter_by(learner_id=user.id).first())
     def pending_access(user, endpoint):
         return bool((endpoint in PENDING_ENDPOINTS and eligible_session(user)) or
-                    (endpoint in ("admission_portal", "logout") and eligible_registration(user)))
+                    (endpoint in ("admission_portal", "logout", "partner_profile_photo", "partner_profile_photo_image") and eligible_registration(user)))
     def verified(user):
         p=db.session.get(Pref,user.id)
         return bool(p and p.verified and p.email==user.email)

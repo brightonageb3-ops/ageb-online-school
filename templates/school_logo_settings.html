@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block title %}School logo | AGEB ONLINE SCHOOLS{% endblock %}{% block content %}
+<section class="form-card">
+  <div class="profile-heading">
+    {% if has_school_logo(school.id) %}<img class="school-badge school-badge-large" src="{{ url_for('partner_school_logo_image',sid=school.id) }}" alt="{{ school.name }} logo" width="96" height="96">{% else %}<span class="school-badge school-badge-large profile-initial" aria-hidden="true">{{ school.name[0]|upper }}</span>{% endif %}
+    <div><h1>School logo</h1><p>{{ school.name }}</p></div>
+  </div>
+  <p>Choose your official school badge or logo. It appears on your school portal. Only an approved public school profile can display it in the public directory; replacing a published logo sends the profile back for AGEB review.</p>
+  <form method="post" enctype="multipart/form-data"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Upload official school logo<input type="file" name="logo" accept="image/jpeg,image/png,image/webp" required><small>JPEG, PNG or WebP, up to 6 MB and 20 megapixels.</small></label>
+    <label class="checkline"><input type="checkbox" name="logo_permission" value="yes" required> I am authorized to use and update this school's official logo.</label>
+    <button class="button" name="action" value="save">Save school logo</button>
+  </form>
+  {% if has_school_logo(school.id) %}<form class="profile-remove" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label class="checkline"><input type="checkbox" name="logo_permission" value="yes" required> Confirm removal of the current logo.</label><button class="button secondary" name="action" value="remove">Remove logo</button></form>{% endif %}
+  <p><a href="{{ url_for('partner_manage',sid=school.id) }}">Back to school management</a> · <a href="{{ url_for('partner_stage24_launch',sid=school.id) }}">Public school profile</a></p>
+</section>
+{% endblock %}
