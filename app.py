@@ -186,8 +186,12 @@ def register():
             return redirect(url_for("login"))
     return render_template("register.html", selected_course=request.args.get("course","") if request.method=="GET" else request.form.get("course",""))
 
+@app.route("/partners/sign-in", methods=["GET", "POST"], endpoint="partner_sign_in")
 @app.route("/login", methods=["GET", "POST"])
 def login():
+    school_login = request.endpoint == "partner_sign_in"
+    if school_login and current_user.is_authenticated:
+        return redirect(url_for("dashboard"))
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
@@ -196,6 +200,8 @@ def login():
             return render_template("login.html"),400
         allowed, attempt_key, attempt_period = app.extensions["ageb_login_attempt"](email)
         user = User.query.filter_by(email=email).first()
+        if school_login and user and user.role != "partner":
+            user = None
         # A failure bucket must never lock out correct credentials for an
         # active member or an applicant entitled to a restricted admission view.
         # Approval, partner membership checks and staff MFA remain independent.
