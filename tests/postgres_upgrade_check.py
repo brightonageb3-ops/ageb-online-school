@@ -122,16 +122,26 @@ print("Additive partner portal activation migration preserved school and financi
 # Concurrent attempts to activate the same first coordinator are serialized
 # by the school row, even when both have the correct activation code.
 from datetime import timedelta
-from hashlib import sha256
 from school_partnerships import now as partner_now
-from secrets import token_urlsafe
-token = token_urlsafe(32)
+from unittest.mock import patch
 with app.app_context():
     timestamp = partner_now()
-    db.session.add(m["PartnerPortalActivation"](school_id=sid,email="school@example.test",
-        digest=sha256(token.encode()).hexdigest(), expires=timestamp+timedelta(minutes=45),
-        requested_at=timestamp, day=timestamp.date().isoformat(), requests=1))
+    db.session.add(m["SchoolEmailSettings"](id=1,enabled=True))
     db.session.commit()
+    # Validate the production-driver rate bucket: accepted insert/increment,
+    # then a conflict at the cap. No real emails are sent in CI.
+    counter=app.extensions["ageb_rate_attempt"]
+    assert counter("ci-activation-rate","1",timestamp+timedelta(minutes=20),cap=2)
+    assert counter("ci-activation-rate","1",timestamp+timedelta(minutes=20),cap=2)
+    assert not counter("ci-activation-rate","1",timestamp+timedelta(minutes=20),cap=2)
+activation_request=app.test_client()
+with patch("school_partnerships.mail.configured",return_value=True),patch("school_partnerships.mail.send_email") as send:
+    r=activation_request.post("/partners/activate",data=dict(csrf_token=csrf(activation_request,"/partners/activate"),
+        email="school@example.test",action="request"))
+    assert r.status_code==302
+    assert send.call_count==1, "An approved school must receive one activation email."
+    assert send.call_args.args[0]=="school@example.test"
+    token=re.search(r"\b[A-Za-z0-9_-]{43}\b",send.call_args.args[2]).group()
 activation_clients = [app.test_client(),app.test_client()]
 activation_tokens = [csrf(c,"/partners/activate") for c in activation_clients]
 activation_gate=Barrier(2)
