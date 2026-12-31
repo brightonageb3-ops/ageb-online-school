@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Activate your school portal | AGEB{% endblock %}
+{% block content %}
+<section class="tile">
+  <p class="eyebrow">AGEB SCHOOL NETWORK</p>
+  <h1>Activate your school portal</h1>
+  <p>After AGEB approves your partnership application, the authorized representative can create the school's first coordinator account. Use the email address supplied on your school application.</p>
+  <p><a class="button secondary" href="{{ url_for('partner_sign_in') }}">Already activated? School sign in</a> <a href="{{ url_for('partner_apply') }}">Register a school</a></p>
+</section>
+{% if not current_user.is_authenticated %}
+<div class="partner-feature-grid">
+  <section class="form-card">
+    <h2>Request your activation code</h2>
+    {% if email_ready %}
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="request">
+      <div hidden aria-hidden="true"><label>Leave blank<input name="company_website_extra" tabindex="-1" autocomplete="off"></label></div>
+      <label>Registered school contact email<input type="email" name="email" maxlength="255" autocomplete="email" required></label>
+      <button class="button">Send activation code</button>
+    </form>
+    <p class="muted">Check your inbox and spam folder. A code is valid for 45 minutes. Repeated requests are limited to protect the school mailbox.</p>
+    {% else %}
+    <p>Automatic email delivery is unavailable. Ask AGEB to issue a private coordinator invitation for your approved school.</p>
+    {% endif %}
+  </section>
+  <section class="form-card">
+    <h2>Create your coordinator password</h2>
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="activate">
+      <label>Registered school contact email<input type="email" name="email" maxlength="255" autocomplete="email" required></label>
+      <label>Activation code<input name="code" maxlength="80" autocomplete="one-time-code" required></label>
+      <label>Create password<input type="password" name="password" minlength="12" maxlength="200" autocomplete="new-password" required></label>
+      <label>Confirm password<input type="password" name="confirm" minlength="12" maxlength="200" autocomplete="new-password" required></label>
+      <button class="button">Activate school portal</button>
+    </form>
+  </section>
+</div>
+{% endif %}
+<section class="tile"><h2>Need help?</h2><p>If your application is still awaiting review, your contact email is already used by another AGEB account, or your school has a coordinator already, contact AGEB. If you have a private invitation code, <a href="{{ url_for('partner_join') }}">accept your invitation here</a>. <a href="https://wa.me/256769793990">Contact school support</a>.</p></section>
+{% endblock %}
