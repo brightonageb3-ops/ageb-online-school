@@ -105,3 +105,47 @@ with app.app_context():
     assert db.session.get(m["SchoolInvoice"], iid).amount == 100
     assert m["SchoolReceipt"].query.one().amount == 80
 print("Additive profile-image migration preserved synthetic account, school and financial records.")
+
+# The self-service portal activation table is additive and must preserve
+# historic schools, user membership and fee/payment records.
+with app.app_context():
+    activation_model = m["PartnerPortalActivation"]
+    activation_model.__table__.drop(db.engine)
+    db.create_all()
+    assert inspect(db.engine).has_table(activation_model.__tablename__)
+    assert db.session.get(m["PartnerSchool"],sid).name == "Synthetic School"
+    assert db.session.get(m["PartnerMember"],uid).school_id == sid
+    assert db.session.get(m["SchoolInvoice"],iid).amount == 100
+    assert m["SchoolReceipt"].query.one().amount == 80
+print("Additive partner portal activation migration preserved school and financial records.")
+
+# Concurrent attempts to activate the same first coordinator are serialized
+# by the school row, even when both have the correct activation code.
+from datetime import timedelta
+from hashlib import sha256
+from school_partnerships import now as partner_now
+from secrets import token_urlsafe
+token = token_urlsafe(32)
+with app.app_context():
+    timestamp = partner_now()
+    db.session.add(m["PartnerPortalActivation"](school_id=sid,email="school@example.test",
+        digest=sha256(token.encode()).hexdigest(), expires=timestamp+timedelta(minutes=45),
+        requested_at=timestamp, day=timestamp.date().isoformat(), requests=1))
+    db.session.commit()
+activation_clients = [app.test_client(),app.test_client()]
+activation_tokens = [csrf(c,"/partners/activate") for c in activation_clients]
+activation_gate=Barrier(2)
+def activate_once(i):
+    activation_gate.wait(timeout=10)
+    return activation_clients[i].post("/partners/activate",data=dict(
+        csrf_token=activation_tokens[i],action="activate",email="school@example.test",code=token,
+        password="SyntheticTestPassword!123",confirm="SyntheticTestPassword!123")).status_code
+with ThreadPoolExecutor(max_workers=2) as pool:
+    results=sorted(pool.map(activate_once,range(2)))
+assert results == [302,400], results
+with app.app_context():
+    coordinator=User.query.filter_by(email="school@example.test").one()
+    assert db.session.get(m["PartnerMember"],coordinator.id).school_id==sid
+    assert m["PartnerMember"].query.filter_by(school_id=sid,role="coordinator").count()==1
+    assert db.session.get(m["PartnerPortalActivation"],sid).digest==""
+print("Concurrent first coordinator activation permits exactly one account.")
