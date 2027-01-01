@@ -21,7 +21,7 @@ jobs:
   send:
     if: vars.AGEB_REMINDERS_ENABLED == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 4
     steps:
       - name: Send school reminders
         shell: bash
@@ -34,7 +34,7 @@ jobs:
             exit 1
           fi
           if [[ "$CHECK_ONLY" == "true" ]]; then
-            curl --fail-with-body --silent --show-error --max-time 90 -X POST -H "X-AGEB-Reminder-Token: $REMINDER_TOKEN" -H "X-AGEB-Reminder-Check: 1" "https://ageb-online-school.onrender.com/jobs/lesson-reminders"
+            curl --fail-with-body --silent --show-error --retry 2 --retry-delay 10 --retry-max-time 120 --max-time 75 -X POST -H "X-AGEB-Reminder-Token: $REMINDER_TOKEN" -H "X-AGEB-Reminder-Check: 1" "https://ageb-online-school.onrender.com/jobs/lesson-reminders"
           else
-            curl --fail-with-body --silent --show-error --max-time 90 -X POST -H "X-AGEB-Reminder-Token: $REMINDER_TOKEN" "https://ageb-online-school.onrender.com/jobs/lesson-reminders"
+            curl --fail-with-body --silent --show-error --retry 2 --retry-delay 10 --retry-max-time 120 --max-time 75 -X POST -H "X-AGEB-Reminder-Token: $REMINDER_TOKEN" "https://ageb-online-school.onrender.com/jobs/lesson-reminders"
           fi
