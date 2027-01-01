@@ -13,7 +13,7 @@ The assistant is a deterministic workflow engine using existing verified records
 
 ## Operating conditions
 
-Existing GitHub Actions schedule and Render reminder token/email configuration must be enabled. Free web hosting may sleep and scheduled runs may be delayed. This is not an always-on hosting upgrade. No automatic bank payments, AGEB Pay activation or actual school/user approvals are performed by the release itself.
+Existing GitHub Actions schedule and Render reminder token/email configuration must be enabled. Free web hosting may sleep and scheduled runs may be delayed. The existing scheduled curl request now retries temporary HTTP failures at most twice within a bounded window. The retry does not change the schedule or pre-existing per-record deduplication and is not a keep-alive. This is not an always-on hosting upgrade. No automatic bank payments, AGEB Pay activation or actual school/user approvals are performed by the release itself.
 
 ## Schema and rollback
 
