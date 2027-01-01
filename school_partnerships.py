@@ -246,6 +246,7 @@ def install_school_partnerships(app, db, User, roles_required):
                        "suspended": ("approved",), "rejected": ("pending",)}
         if status not in transitions.get(school.status, ()) or request.form.get("confirm") != "yes":
             abort(400, description="Choose a valid status change and confirm that you verified the school.")
+        app.extensions["ageb_operations_invalidate"](sid)
         school.status = status
         if status != "approved":
             activation = db.session.get(PartnerPortalActivation, sid)
