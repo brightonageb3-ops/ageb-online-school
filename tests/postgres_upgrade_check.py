@@ -159,3 +159,39 @@ with app.app_context():
     assert m["PartnerMember"].query.filter_by(school_id=sid,role="coordinator").count()==1
     assert db.session.get(m["PartnerPortalActivation"],sid).digest==""
 print("Concurrent first coordinator activation permits exactly one account.")
+
+# Operations assistant tables are purely additive; use the same disposable DB.
+from operations_assistant import school_fingerprint, utc_now as operations_now
+with app.app_context():
+    for model in (m["PartnerClearance"], m["OperationsSettings"]):
+        model.__table__.drop(db.engine)
+    db.create_all()
+    assert all(inspect(db.engine).has_table(m[key].__tablename__) for key in ("PartnerClearance", "OperationsSettings"))
+    assert db.session.get(m["PartnerSchool"],sid).name == "Synthetic School"
+    assert db.session.get(m["SchoolInvoice"],iid).amount == 100
+    assert m["SchoolReceipt"].query.one().amount == 80
+    admin = User.query.filter_by(email="owner@example.test").one()
+    new_school = m["PartnerSchool"](name="Synthetic Pending Academy",district="Test",contact_name="Test Representative",
+        contact_email="pending-operations@example.test",interest="Shared lessons",status="pending")
+    db.session.add(new_school);db.session.flush()
+    pending_sid = new_school.id
+    db.session.add(m["OperationsSettings"](id=1,enabled=True))
+    db.session.add(m["PartnerClearance"](school_id=pending_sid,reviewer_id=admin.id,
+        snapshot=school_fingerprint(new_school),reference="CI-ONLY",state="queued",authorized_at=operations_now(),
+        expires=operations_now()+timedelta(days=7),outcome="Waiting"))
+    db.session.commit()
+queue_gate=Barrier(2)
+def run_queue(i):
+    with app.app_context():
+        queue_gate.wait(timeout=10)
+        return app.extensions["ageb_operations_run"]()["finalized"]
+with ThreadPoolExecutor(max_workers=2) as pool:
+    results=sorted(pool.map(run_queue,range(2)))
+assert results == [0,1], results
+with app.app_context():
+    assert db.session.get(m["PartnerSchool"],pending_sid).status=="approved"
+    assert db.session.get(m["PartnerClearance"],pending_sid).state=="completed"
+    assert m["PartnerMember"].query.filter_by(school_id=pending_sid).count()==0
+    assert m["Audit"].query.filter(m["Audit"].action.like("Operations assistant executed%")).count()==1
+    assert db.session.get(m["SchoolInvoice"],iid).amount==100
+print("Operations assistant additive PostgreSQL migration and concurrent school approval finalization passed.")
