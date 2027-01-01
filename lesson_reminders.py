@@ -139,6 +139,12 @@ def install_lesson_reminders(app,db,User,Classroom,roles_required,csrf):
             app.logger.warning("Admission assistant processing failed.")
             admissions={"error":True}
         try:
+            operations=app.extensions["ageb_operations_run"](limit=10)
+        except Exception:
+            db.session.rollback()
+            app.logger.warning("Operations assistant processing failed.")
+            operations={"error":True}
+        try:
             additional=app.extensions["ageb_school_email_run"](limit=4)
         except Exception:
             db.session.rollback()
@@ -182,4 +188,4 @@ def install_lesson_reminders(app,db,User,Classroom,roles_required,csrf):
                 delivery=db.session.get(ReminderDelivery,key)
                 if delivery: delivery.status=status;db.session.commit()
             if reserved>=lesson_limit: break
-        return jsonify(accepted=accepted,failed=failed,attempted=reserved,school_email=additional,admissions=admissions,exams_finalized=exams_finalized)
+        return jsonify(accepted=accepted,failed=failed,attempted=reserved,school_email=additional,admissions=admissions,exams_finalized=exams_finalized,operations=operations)
