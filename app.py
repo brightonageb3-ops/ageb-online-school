@@ -454,6 +454,8 @@ from stage24 import install_stage24
 install_stage24(app, db, User, roles_required)
 from profile_images import install_profile_images
 install_profile_images(app, db, User, roles_required)
+from operations_assistant import install_operations_assistant
+install_operations_assistant(app, db, User, roles_required)
 
 @app.get("/admin/recovery-guide")
 @roles_required("admin")
