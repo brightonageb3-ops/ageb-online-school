@@ -173,8 +173,21 @@ def install_admission_assistant(app, db, User, roles_required):
         if not pending_access(user, "admission_portal"): abort(403)
         row=db.session.get(AdmissionCase,user.id)
         if not row:
-            if request.method=="POST": abort(400)
-            return render_template("admission_portal.html",case=None)
+            # Older applicants can opt into the same published-price process,
+            # but never create an invoice on top of a previous bill or ambiguous request.
+            if request.method=="POST":
+                if request.form.get("action")!="prepare" or request.form.get("confirm")!="yes": abort(400)
+                s=settings(lock=True)
+                user=User.query.filter_by(id=user.id,role="learner").populate_existing().with_for_update().first()
+                if s and s.enabled and app.extensions["ageb_pending_email"]["ready"]() and user:
+                    programmes=Programme.query.filter(Programme.learner_id==user.id,Programme.status.in_(("Requested","Accepted"))).all()
+                    if len(programmes)==1 and create_case(user,programmes[0]):
+                        db.session.commit(); flash("Your admission requirements and first bill are prepared.","success")
+                        return redirect(url_for("admission_portal"))
+                db.session.rollback(); flash("This application needs staff review. No additional bill was created.","warning")
+                return redirect(url_for("admission_portal"))
+            s=settings()
+            return render_template("admission_portal.html",case=None,can_prepare=bool(s and s.enabled and app.extensions["ageb_pending_email"]["ready"]()))
         s=settings()
         email=app.extensions["ageb_pending_email"]
         if request.method=="POST":
@@ -262,5 +275,5 @@ def install_admission_assistant(app, db, User, roles_required):
             totals=dict(pending=User.query.filter_by(role="learner",active=True,approved=False).count(),
                 automated=AdmissionCase.query.filter(AdmissionCase.approved_at.is_not(None)).count()))
     app.extensions.update(ageb_admission_session=eligible_session,ageb_pending_access=pending_access,ageb_admission_verified=verified,
-        ageb_admission_bill_allowed=bill_allowed,ageb_admission_register=register,ageb_admission_run=run,
+        ageb_admission_bill_allowed=bill_allowed,ageb_admission_register=register,ageb_admission_run=run,ageb_admission_review=review,
         ageb_admission_enabled=lambda: bool(settings() and settings().enabled))
